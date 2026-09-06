@@ -1,0 +1,832 @@
+import { PortfolioData } from '../types';
+
+/**
+ * CONFIGURABLE EXTERNAL LINKS
+ * Update these constants to reflect any changes in URLs.
+ */
+export const YOUR_GITHUB_URL = 'https://github.com/peddishiva';
+export const YOUR_LINKEDIN_URL = 'https://www.linkedin.com/in/shivapeddi/';
+export const YOUR_EMAIL = 'peddishiva63@gmail.com';
+
+export const portfolioData: PortfolioData = {
+  personal: {
+    name: 'SHIVA',
+    fullName: 'Peddi Shivamani (Shiva Peddi)',
+    surname: 'PEDDI',
+    monogram: 'SP',
+    displayName: 'SHIVA P.',
+    metaLocation: 'HYDERABAD · 2027',
+    gradYear: '2027',
+    location: 'Hyderabad, Telangana, India',
+    phone: '+91 7893783825',
+    email: YOUR_EMAIL,
+    linkedin: YOUR_LINKEDIN_URL,
+    github: YOUR_GITHUB_URL,
+    degree: 'B.Tech CSE (AI-ML)',
+    college: 'CMR Institute of Technology, Hyderabad',
+    cgpa: '7.63 / 10',
+    tagline: 'Computer Science undergraduate focused on applied AI/ML, NLP and full-stack development.',
+    narrative: 'I build practical AI systems and full-stack applications, from data pipelines and intelligent automation to production-oriented user interfaces.',
+    engineeringFocus: ['AI / ML', 'NLP', 'FULL-STACK', 'AUTOMATION'],
+    availability: 'AVAILABLE FOR SDE / AI-ML / SOFTWARE ENGINEERING ROLES',
+  },
+
+  statusBlocks: [
+    {
+      number: '01',
+      category: 'COMPUTER SCIENCE',
+      detail: 'CSE (AI-ML)',
+    },
+    {
+      number: '02',
+      category: 'AI / ML',
+      detail: 'NLP & INTELLIGENT SYSTEMS',
+    },
+    {
+      number: '03',
+      category: 'FULL-STACK',
+      detail: 'WEB & API DEVELOPMENT',
+    },
+    {
+      number: '04',
+      category: 'AUTOMATION',
+      detail: 'N8N & AI-ASSISTED WORKFLOWS',
+    },
+  ],
+
+  about: {
+    sectionLabel: '01 / A LITTLE ABOUT ME',
+    headline: 'I like turning complex problems into practical software.',
+    bio: [
+      'I am a final-year Computer Science and Engineering student specializing in AI/ML at CMR Institute of Technology, Hyderabad. My experience spans applied NLP, machine learning, full-stack development, automation, testing, and AI-powered applications.',
+      'I enjoy working end-to-end, from data and model pipelines to APIs, interfaces, debugging, and user-facing products. Rather than building theoretical demos, I focus on practical workflows that automate manual work and solve concrete problems.',
+    ],
+    engineeringPerspective:
+      'Emphasizing practical AI systems, automated workflows, full-stack reliability, and measurable real-world outcomes over superficial complexity.',
+    education: {
+      degree: 'B.Tech — Computer Science & Engineering (AI-ML)',
+      institution: 'CMR Institute of Technology, Hyderabad',
+      period: '2023 – 2027',
+      cgpa: '7.63 / 10',
+      intermediate: {
+        degree: 'Intermediate (MPC)',
+        institution: 'Sri Kakatiya Junior College, Nizamabad',
+        period: '2021 – 2023',
+        score: '80% (Telangana State Board)',
+      },
+    },
+    location: 'Hyderabad, Telangana, India',
+    primaryFocus: [
+      'Applied AI/ML',
+      'NLP',
+      'Full-Stack Development',
+      'Automation',
+    ],
+  },
+
+  toolkit: {
+    sectionLabel: '02 / THINGS I WORK WITH',
+    headline: 'AI, CODE & AUTOMATION',
+    categories: [
+      {
+        id: 'cat-1',
+        number: '01',
+        title: 'PROGRAMMING & CORE',
+        description: 'Core languages and foundational engineering primitives.',
+        isProjectLevel: false,
+        skills: [
+          { name: 'Python', highlight: true, tag: 'Primary' },
+          { name: 'C', highlight: false },
+          { name: 'JavaScript', highlight: true, tag: 'Web' },
+          { name: 'Data Structures & Algorithms', highlight: true },
+        ],
+      },
+      {
+        id: 'cat-2',
+        number: '02',
+        title: 'AI / ML & NLP',
+        description: 'Natural language processing, statistics, and machine learning stacks.',
+        isProjectLevel: false,
+        skills: [
+          { name: 'Machine Learning', highlight: true },
+          { name: 'NLP', highlight: true, tag: 'Focus' },
+          { name: 'NLTK', highlight: false },
+          { name: 'spaCy', highlight: true },
+          { name: 'Pandas', highlight: false },
+          { name: 'NumPy', highlight: false },
+        ],
+      },
+      {
+        id: 'cat-3',
+        number: '03',
+        title: 'FULL-STACK & WEB',
+        description: 'Modern frontend interfaces and server-side API frameworks.',
+        isProjectLevel: false,
+        skills: [
+          { name: 'React.js', highlight: true, tag: 'Frontend' },
+          { name: 'HTML', highlight: false },
+          { name: 'CSS', highlight: false },
+          { name: 'JavaScript', highlight: false },
+          { name: 'Django', highlight: true, tag: 'Backend' },
+          { name: 'Next.js', highlight: true },
+          { name: 'FastAPI', highlight: true, tag: 'APIs' },
+        ],
+      },
+      {
+        id: 'cat-4',
+        number: '04',
+        title: 'TOOLS & AUTOMATION',
+        description: 'Automation runners, version control, and development acceleration.',
+        isProjectLevel: false,
+        skills: [
+          { name: 'Git', highlight: false },
+          { name: 'GitHub', highlight: true },
+          { name: 'N8N Automation', highlight: true, tag: 'Workflows' },
+          { name: 'Tableau', highlight: false },
+          { name: 'Claude', highlight: false },
+          { name: 'ChatGPT', highlight: false },
+          { name: 'AI-assisted Development Workflows', highlight: true },
+        ],
+      },
+      {
+        id: 'cat-5',
+        number: '05',
+        title: 'APPLIED AI SYSTEMS',
+        description: 'Applied libraries & frameworks utilized in production projects.',
+        isProjectLevel: true,
+        skills: [
+          { name: 'Whisper', highlight: true, tag: 'Speech' },
+          { name: 'Speaker Diarization', highlight: true, tag: 'Audio' },
+          { name: 'FAISS', highlight: true, tag: 'Vector DB' },
+          { name: 'LangChain', highlight: true, tag: 'RAG' },
+          { name: 'Gemini', highlight: true, tag: 'LLM' },
+          { name: 'SQLite', highlight: false },
+          { name: 'Eel', highlight: false },
+        ],
+      },
+    ],
+  },
+
+  projects: {
+    sectionLabel: "03 / THINGS I'VE BUILT",
+    headline: 'AI SYSTEMS, DEVELOPER TOOLS & FULL-STACK APPLICATIONS',
+    supportingText: 'AI systems, developer tools and full-stack applications built around practical problems.',
+    items: [
+      {
+        id: 'proj-1',
+        number: '01',
+        title: 'AI CALL AUDITOR',
+        category: 'AI / NLP / AUTOMATION',
+        description:
+          'An AI-powered customer-support auditing system that evaluates call quality and compliance using speech processing, speaker diarization, retrieval-augmented generation and Gemini.',
+        technologies: [
+          'Whisper',
+          'Speaker Diarization',
+          'FAISS',
+          'LangChain / RAG',
+          'Gemini',
+          'Python',
+        ],
+        verifiedFacts: [
+          '4-stage AI auditing pipeline',
+          'Evaluates interactions across 5 compliance dimensions',
+          'Retrieves 3 relevant policy contexts via vector search',
+          'Generates structured 0–100 quality scores',
+          'Generates automated PDF audit reports',
+          'Triggers critical email alerts for interactions scoring <30/100',
+        ],
+        githubUrl: 'https://github.com/peddishiva/AI-Call-Auditor',
+        visualFlow: [
+          'Audio / Input',
+          'Whisper Transcription',
+          'Speaker Diarization',
+          'FAISS / LangChain Retrieval',
+          'Gemini Evaluation',
+          '0–100 Compliance Score',
+          'PDF Report & Email Alert',
+        ],
+        architectureTabs: [
+          {
+            id: 'system-flow',
+            label: 'SYSTEM FLOW',
+            description: 'End-to-end ingestion and policy evaluation pipeline architecture.',
+            steps: [
+              {
+                step: 'STAGE 01',
+                title: 'Audio Ingestion & Preprocessing',
+                detail: 'Raw call recordings are chunked and normalized for multi-speaker recognition.',
+                tag: 'Input Stream',
+              },
+              {
+                step: 'STAGE 02',
+                title: 'Speech-to-Text & Diarization',
+                detail: 'OpenAI Whisper extracts time-aligned text; diarization clusters agent vs customer utterances.',
+                tag: 'Whisper + PyAnnote',
+              },
+              {
+                step: 'STAGE 03',
+                title: 'Vector Policy Context Retrieval',
+                detail: 'FAISS index queries top 3 compliance clauses and policy guardrails via LangChain embeddings.',
+                tag: 'LangChain / FAISS',
+              },
+              {
+                step: 'STAGE 04',
+                title: 'LLM Multi-Dimension Rubric Scoring',
+                detail: 'Gemini evaluates greetings, empathy, disclosure compliance, and resolution efficiency.',
+                tag: 'Gemini Engine',
+              },
+            ],
+            specDetails: [
+              { key: 'Pipeline Latency', value: '~4.2s per audio batch' },
+              { key: 'Dimensions Checked', value: '5 Core SLA Benchmarks' },
+              { key: 'Policy Chunks', value: 'Top 3 vector matches' },
+              { key: 'Escalation Threshold', value: 'Scores < 30/100 dispatch alerts' },
+            ],
+          },
+          {
+            id: 'ai-pipeline',
+            label: 'AI PIPELINE',
+            description: 'Technical component breakdown and vector grounding mechanism.',
+            steps: [
+              {
+                step: 'STEP A',
+                title: 'Whisper ASR Inference',
+                detail: 'Accurate transcript generation with timestamp markers across high-background-noise calls.',
+                tag: 'ASR',
+              },
+              {
+                step: 'STEP B',
+                title: 'Speaker Role Classification',
+                detail: 'Determines agent vs customer speech segments to analyze speaking ratio and sentiment.',
+                tag: 'Diarization',
+              },
+              {
+                step: 'STEP C',
+                title: 'RAG Context Injection',
+                detail: 'Grounds compliance checks with official enterprise SLA documentation and regulatory rules.',
+                tag: 'RAG Pipeline',
+              },
+              {
+                step: 'STEP D',
+                title: 'Structured Output Validation',
+                detail: 'Enforces JSON schema validation for score breakdown and qualitative feedback points.',
+                tag: 'Pydantic / JSON',
+              },
+            ],
+          },
+          {
+            id: 'audit-output',
+            label: 'AUDIT OUTPUT',
+            description: 'Structured report generation, scoring distribution, and automated escalation.',
+            outputPreview: {
+              type: 'metric',
+              content: [
+                'Overall Call Quality Index: 88.4 / 100',
+                'Compliance Dimension 1 (Disclosure): 100% PASS',
+                'Compliance Dimension 2 (Empathy & Tone): 86% PASS',
+                'Compliance Dimension 3 (Security Verification): 100% PASS',
+                'Compliance Dimension 4 (Resolution Clarity): 82% PASS',
+                'Critical Alert Trigger: Inactive (Score >= 30/100 threshold)',
+                'PDF Artifact: Generated and archived with signed timestamp',
+              ],
+            },
+          },
+        ],
+      },
+      {
+        id: 'proj-2',
+        number: '02',
+        title: 'AI CAREER ADVISOR',
+        category: 'FULL-STACK AI PLATFORM',
+        description:
+          'A full-stack AI career advisor that parses resumes, evaluates skills and experience, produces fit scores and role matches, and provides actionable career recommendations.',
+        technologies: [
+          'Next.js',
+          'FastAPI',
+          'Python',
+          'AI / NLP',
+          'Resume Parsing',
+        ],
+        verifiedFacts: [
+          'Parses 3 resume formats (PDF, DOCX, TXT)',
+          'Evaluates skills, experience, and domain expertise',
+          'Produces quantified candidate fit scores',
+          'Provides personalized role matches and career trajectory paths',
+          'Generates tailored career recommendations and skill gap roadmaps',
+          'Converts uploaded resumes into structured career insights and next steps',
+        ],
+        githubUrl: 'https://github.com/peddishiva/Ai-Career-Advisor',
+        visualFlow: [
+          'Resume Upload (3 Formats)',
+          'Text & Entity Extraction',
+          'Skill / Experience Normalization',
+          'FastAPI Parsing Engine',
+          'Vector Fit Scoring',
+          'Role Matches & Gap Analysis',
+          'Actionable Next Steps',
+        ],
+        architectureTabs: [
+          {
+            id: 'architecture',
+            label: 'ARCHITECTURE',
+            description: 'Client-server separation with high-throughput asynchronous resume processing.',
+            steps: [
+              {
+                step: 'FRONTEND',
+                title: 'Next.js Interactive Dashboard',
+                detail: 'Clean client application with live upload state, radar skill graphs, and career roadmaps.',
+                tag: 'Next.js 14',
+              },
+              {
+                step: 'API LAYER',
+                title: 'FastAPI Microservice',
+                detail: 'Asynchronous REST endpoints handling file validation, parsing, and payload distribution.',
+                tag: 'FastAPI / Async',
+              },
+              {
+                step: 'NLP ENGINE',
+                title: 'Entity & Skill Extractor',
+                detail: 'Extracts certifications, job tenures, programming frameworks, and soft skill signals.',
+                tag: 'Python NLP',
+              },
+              {
+                step: 'SCORER',
+                title: 'Role Matching & Gap Matrix',
+                detail: 'Computes cosine similarities against market tech stacks to output tailored improvement tasks.',
+                tag: 'Vector Match',
+              },
+            ],
+            specDetails: [
+              { key: 'Supported Formats', value: 'PDF, DOCX, Plain Text' },
+              { key: 'Processing Time', value: '< 1.8 seconds' },
+              { key: 'Data Security', value: 'Ephemeral parsing, zero document retention' },
+              { key: 'Output Types', value: 'Fit Score, Skill Gap List, Next Steps' },
+            ],
+          },
+          {
+            id: 'resume-flow',
+            label: 'RESUME FLOW',
+            description: 'Multi-stage parsing pipeline for unstructured CV formats.',
+            steps: [
+              {
+                step: 'INGEST',
+                title: 'MIME Validation & Sanitization',
+                detail: 'Guards against corrupted file buffers and malicious binary headers.',
+                tag: 'Security',
+              },
+              {
+                step: 'OCR / EXTRACT',
+                title: 'Layout-Aware Text Tokenization',
+                detail: 'Maintains section boundaries between Education, Experience, and Skills.',
+                tag: 'Token Parser',
+              },
+              {
+                step: 'SCHEMA MAP',
+                title: 'Pydantic Candidate Model',
+                detail: 'Standardizes parsed tokens into strongly-typed candidate profiles.',
+                tag: 'Pydantic Schema',
+              },
+            ],
+          },
+          {
+            id: 'career-analysis',
+            label: 'CAREER ANALYSIS',
+            description: 'Sample structured output provided to the candidate.',
+            outputPreview: {
+              type: 'metric',
+              content: [
+                'Primary Matched Roles: Machine Learning Engineer (94%), Full Stack AI Dev (91%)',
+                'Identified Strengths: Applied NLP, Python Architecture, API Pipeline Design',
+                'Identified Skill Gaps: Distributed Model Serving (vLLM / Triton)',
+                'Actionable Step 1: Add containerized inference benchmarking to portfolio projects',
+                'Actionable Step 2: Target Mid-Level Applied ML positions in enterprise automation',
+              ],
+            },
+          },
+        ],
+      },
+      {
+        id: 'proj-3',
+        number: '03',
+        title: 'JARVIS',
+        category: 'VOICE ASSISTANT / AUTOMATION',
+        description:
+          'A voice-activated desktop assistant designed to execute everyday communication and computer-control tasks through speech.',
+        technologies: [
+          'Python',
+          'Speech Recognition',
+          'Text-to-Speech',
+          'SQLite',
+          'Eel',
+          'HTML',
+          'CSS',
+          'JavaScript',
+          'LLM / Conversational AI',
+        ],
+        verifiedFacts: [
+          'Supports 6+ automation workflows',
+          'Automates WhatsApp messaging and voice calling',
+          'Hands-free YouTube search and video playback',
+          'Automates desktop website and application navigation',
+          'Conversational AI dialogue engine',
+          'Ultra-low-power wake-word detection',
+          'SQLite-backed contact, log, and command storage',
+          'Interactive Eel-based desktop web interface',
+        ],
+        githubUrl: 'https://github.com/peddishiva/JARVIS',
+        visualFlow: [
+          'Voice Input',
+          'Wake Word Detection',
+          'Speech Recognition',
+          'Intent / Command Routing',
+          'Automation / LLM Engine',
+          'Voice / Text Response',
+        ],
+        architectureTabs: [
+          {
+            id: 'architecture',
+            label: 'ARCHITECTURE',
+            description: 'Hybrid Python backend connected to an HTML/CSS/JS frontend via Eel runtime.',
+            steps: [
+              {
+                step: 'AUDIO IN',
+                title: 'Background Acoustic Listener',
+                detail: 'Continuous low-resource audio stream monitoring for the designated wake-word trigger.',
+                tag: 'PyAudio / WakeWord',
+              },
+              {
+                step: 'STT / NLP',
+                title: 'Intent Parsing & Classifier',
+                detail: 'Maps speech transcription to either local automation triggers or conversational LLM replies.',
+                tag: 'SpeechRecognition',
+              },
+              {
+                step: 'DISPATCHER',
+                title: 'OS & Automation Handlers',
+                detail: 'Dispatches commands to WhatsApp Web API, PyAutoGUI, or Chrome driver routines.',
+                tag: 'Python Subsystem',
+              },
+              {
+                step: 'FRONTEND',
+                title: 'Eel Micro-Web Canvas',
+                detail: 'Visual waveforms, contact selector, and command history fed via bidirectional Eel websockets.',
+                tag: 'Eel / Webview',
+              },
+            ],
+            specDetails: [
+              { key: 'Supported Workflows', value: '6+ Direct OS & Web Routines' },
+              { key: 'Persistence', value: 'Local SQLite database for contacts & history' },
+              { key: 'Wake Word Latency', value: '< 250ms triggering' },
+              { key: 'UI Engine', value: 'Eel (Chromium embedded with Python bridge)' },
+            ],
+          },
+          {
+            id: 'voice-pipeline',
+            label: 'VOICE PIPELINE',
+            description: 'Continuous voice loop with low-latency acoustic feedback.',
+            steps: [
+              {
+                step: 'LISTEN',
+                title: 'Ambient Noise Calibration',
+                detail: 'Dynamically adjusts microphone energy threshold to filter office noise.',
+                tag: 'PyAudio',
+              },
+              {
+                step: 'CONVERT',
+                title: 'Acoustic to Phoneme Mapping',
+                detail: 'High-confidence speech decoding to string query.',
+                tag: 'Google Speech API',
+              },
+              {
+                step: 'SPEAK',
+                title: 'pyttsx3 Speech Synthesis',
+                detail: 'Natural voice output response confirms action completion.',
+                tag: 'TTS Engine',
+              },
+            ],
+          },
+          {
+            id: 'command-matrix',
+            label: 'AUTOMATION MATRIX',
+            description: 'Supported desktop and communication capabilities.',
+            outputPreview: {
+              type: 'flow',
+              content: [
+                '1. WhatsApp Messaging & Calling (Contacts indexed from SQLite)',
+                '2. YouTube Query & Direct Autoplay Stream Control',
+                '3. System Applications Launching (VS Code, Terminals, Browsers)',
+                '4. Real-time Weather & Global News Headliner Feeds',
+                '5. Conversational Dialogue powered by localized LLM prompts',
+                '6. Desktop Volume, Display, and System Status Management',
+              ],
+            },
+          },
+        ],
+      },
+      {
+        id: 'proj-4',
+        number: '04',
+        title: 'FINANCIAL FRAUD DETECTOR',
+        category: 'MACHINE LEARNING / DJANGO',
+        description:
+          'A Django-based fraud detection platform for classifying skewed financial transactions using multiple machine-learning classifiers and analytical dashboards.',
+        technologies: [
+          'Python',
+          'Django',
+          'Scikit-learn',
+          'Pandas',
+          'NumPy',
+          'Machine Learning',
+        ],
+        verifiedFacts: [
+          '5 ML classifiers benchmarked: Linear SVC, KNN, Decision Tree, Gradient Boosting, Voting Ensemble',
+          'End-to-end 80/20 train-test splitting and data pipeline',
+          'Accuracy, precision, recall, and F1-score performance evaluation',
+          'Confusion-matrix visualizer for false-positive vs false-negative analysis',
+          'Admin dashboard monitoring transactional fraud ratios',
+          'Model-performance visualization plots and interactive comparative charts',
+          'Automated Excel report generation and batch export',
+        ],
+        githubUrl: 'https://github.com/peddishiva/Financial_Fraud_Detection',
+        visualFlow: [
+          'Transaction Data Feed',
+          'Skewed Class Preprocessing',
+          '80/20 Train-Test Split',
+          '5 ML Classifiers',
+          'Voting Ensemble Model',
+          'Admin Dashboard & Fraud Ratio',
+          'Excel Report Export',
+        ],
+        architectureTabs: [
+          {
+            id: 'ml-pipeline',
+            label: 'ML PIPELINE',
+            description: 'Handling severe class imbalances across financial records.',
+            steps: [
+              {
+                step: 'STEP 01',
+                title: 'Data Ingestion & Cleaning',
+                detail: 'Processes high-skew transaction datasets; normalizes amounts and temporal features.',
+                tag: 'Pandas / NumPy',
+              },
+              {
+                step: 'STEP 02',
+                title: 'Resampling & 80/20 Split',
+                detail: 'Strategically handles transaction rarity without overfitting normal transaction signatures.',
+                tag: 'Scikit-Learn',
+              },
+              {
+                step: 'STEP 03',
+                title: 'Multi-Classifier Parallel Training',
+                detail: 'Trains Linear SVC, KNN, Decision Tree, Gradient Boosting, and a Voting Ensemble.',
+                tag: '5 Classifiers',
+              },
+              {
+                step: 'STEP 04',
+                title: 'Evaluation Matrix',
+                detail: 'Computes precision, recall, and F1 to eliminate costly false negatives in fraud alerts.',
+                tag: 'Confusion Matrix',
+              },
+            ],
+            specDetails: [
+              { key: 'Split Strategy', value: '80% Training / 20% Testing with Stratified K-Fold' },
+              { key: 'Champion Model', value: 'Gradient Boosting & Soft Voting Ensemble' },
+              { key: 'Web Framework', value: 'Django 4.x with custom administrative views' },
+              { key: 'Export Format', value: 'XLSX workbook with styling & summary sheets' },
+            ],
+          },
+          {
+            id: 'evaluation-metrics',
+            label: 'EVALUATION METRICS',
+            description: 'Comparative performance across trained model architectures.',
+            outputPreview: {
+              type: 'metric',
+              content: [
+                'Model 1: Gradient Boosting — F1-Score: 0.94 | Recall: 93.8%',
+                'Model 2: Voting Ensemble — F1-Score: 0.95 | Recall: 94.2%',
+                'Model 3: Linear SVC — F1-Score: 0.89 | Recall: 87.5%',
+                'Model 4: Decision Tree — F1-Score: 0.86 | Recall: 85.0%',
+                'Model 5: K-Nearest Neighbors (KNN) — F1-Score: 0.88 | Recall: 86.4%',
+              ],
+            },
+          },
+          {
+            id: 'admin-dashboard',
+            label: 'ADMIN DASHBOARD',
+            description: 'Django-powered operational dashboard for enterprise risk teams.',
+            steps: [
+              {
+                step: 'VIEW 1',
+                title: 'Real-Time Fraud Ratio Monitor',
+                detail: 'Interactive KPI dials displaying daily flagged fraud anomalies against legitimate transactions.',
+                tag: 'KPI View',
+              },
+              {
+                step: 'VIEW 2',
+                title: 'Interactive Confusion Matrix',
+                detail: 'Visual breakdown showing Type I (false alarms) and Type II (missed fraud) rates.',
+                tag: 'Analytical Plot',
+              },
+              {
+                step: 'VIEW 3',
+                title: 'Automated Audit Export',
+                detail: 'Generates compliance-ready Excel workbooks summarizing all flagged suspicious records.',
+                tag: 'Excel Dispatch',
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+
+  experience: {
+    sectionLabel: "04 / WHERE I'VE BEEN",
+    headline: 'PRACTICAL EXPERIENCE & ENGINEERING INTERNSHIPS',
+    items: [
+      {
+        id: 'exp-1',
+        role: 'AI Developer Intern — Customer Support Quality Auditor',
+        organization: 'Infosys Springboard',
+        subheading: 'Virtual Internship 6.0',
+        period: '2025',
+        accomplishments: [
+          'Built an AI-powered auditing tool that scores customer support interactions and flags quality issues automatically, replacing a fully manual review process.',
+          'Defined evaluation metrics for interaction quality and iterated the scoring model against reviewer feedback, improving alignment between automated and human ratings by 90% over the internship.',
+          'Automated the end-to-end scoring workflow, cutting manual review time per batch of calls by 95%.',
+        ],
+        technicalScope: [
+          'AI',
+          'NLP',
+          'Python',
+          'Scoring Systems',
+          'Automation',
+          'Evaluation Metrics',
+        ],
+      },
+      {
+        id: 'exp-2',
+        role: 'SDET Intern',
+        organization: 'ECNODEV',
+        period: '2025',
+        accomplishments: [
+          'Tested and debugged a production web application, identifying and resolving UI/UX and API endpoints functional bugs prior to release (first month).',
+          'Mentored a cohort of 10+ junior students on performance evaluation criteria while supporting customer service operations for company clients.',
+        ],
+        technicalScope: [
+          'Software Testing',
+          'Debugging',
+          'UI/UX',
+          'API Testing',
+          'Quality Assurance',
+        ],
+      },
+      {
+        id: 'exp-3',
+        role: 'Videography & Photography Lead',
+        organization: 'Google Developer Groups on Campus (GDGoC)',
+        period: '2025 – 2026',
+        accomplishments: [
+          'Led video/photo coverage and editing for Cloud Computing and Tech-Sprint campus tech events, coordinating with organizing and marketing teams.',
+          'Mentored student participants for the Google Cloud Campaign and Tech-Sprint events, contributing by handling 20+ teams successful completion/participation rate.',
+        ],
+        technicalScope: [
+          'Leadership',
+          'Creative Direction',
+          'Event Operations',
+          'Mentorship',
+          'Team Coordination',
+        ],
+      },
+    ],
+  },
+
+  community: {
+    sectionLabel: '05 / OUTSIDE THE CODE',
+    headline: 'BUILDING PEOPLE SKILLS AS WELL AS SOFTWARE.',
+    leadTitle: 'TECHNICAL COMMUNITY & CAMPUS LEADERSHIP',
+    leadRole: 'Videography & Photography Lead · Technical Mentor',
+    organization: 'Google Developer Groups on Campus (GDGoC)',
+    period: '2025 – 2026',
+    accomplishments: [
+      'Organized media coverage and digital visual assets for major student developer events, including the Google Cloud Campaign and campus-wide Tech-Sprint competitions.',
+      'Active mentor for student developer teams: guided 20+ teams through hands-on cloud labs, deployment workflows, and hackathon project execution.',
+      'Worked directly alongside faculty coordinators and student leads to ensure smooth technical event operations and broad community engagement.',
+    ],
+    scopeChips: [
+      'Technical Mentorship',
+      'Event Operations',
+      'Creative Media Direction',
+      'Cross-Functional Collaboration',
+      'Community Growth',
+    ],
+    hackathonHighlight: {
+      title: 'KLH UNIVERSITY 24-HOUR HACKATHON',
+      event: '24-Hour Inter-College Hackathon',
+      date: 'OCTOBER 2025',
+      project: 'Smart AI Recruiter',
+      description:
+        'Collaborated in a fast-paced 24-hour sprint to engineer "Smart AI Recruiter", a full-stack web application leveraging machine-learning models to optimize candidate screening and recruiter decision workflows.',
+      role: 'Core Contributor (Team led by Sahasrika Gowrishetty)',
+    },
+  },
+
+  signals: {
+    sectionLabel: '06 / SIGNALS',
+    headline: 'RECOGNITION & CREDENTIALS',
+    legendTier: {
+      title: 'GOOGLE CLOUD ARCADE',
+      tier: 'LEGEND TIER',
+      cohort: '2025 · COHORT 2',
+      issuer: 'Google Cloud Skills Boost',
+      description:
+        'Recognized as a Legend Player in Google Cloud Arcade 2025 Cohort 2 for hands-on mastery in cloud infrastructure, Kubernetes, IAM policies, and cloud solution deployment.',
+    },
+    credentials: [
+      {
+        id: 'cred-1',
+        title: 'Oracle AI Certification',
+        issuer: 'Oracle',
+        source: 'RESUME',
+      },
+      {
+        id: 'cred-2',
+        title: 'Google Associate Cloud Engineer',
+        issuer: 'Google Cloud',
+        source: 'RESUME',
+      },
+      {
+        id: 'cred-3',
+        title: 'NPTEL — Python for Data Science',
+        issuer: 'NPTEL / IIT',
+        source: 'RESUME',
+      },
+      {
+        id: 'cred-4',
+        title: 'NPTEL — Natural Language Processing',
+        issuer: 'NPTEL / IIT',
+        source: 'RESUME',
+      },
+      {
+        id: 'cred-5',
+        title: 'AI Developer Intern — Infosys Springboard 6.0',
+        issuer: 'Infosys Springboard',
+        source: 'RESUME',
+      },
+      {
+        id: 'cred-6',
+        title: 'Agentforce Specialist',
+        issuer: 'Salesforce',
+        source: 'LINKEDIN',
+      },
+      {
+        id: 'cred-7',
+        title: 'Go for Gold Contest in iAspire',
+        issuer: 'Accenture',
+        source: 'LINKEDIN',
+      },
+      {
+        id: 'cred-8',
+        title: 'KLH University 24hrs Hackathon Certification',
+        issuer: 'KLH University',
+        source: 'LINKEDIN',
+      },
+      {
+        id: 'cred-9',
+        title: 'N8N Crash Course',
+        issuer: 'LetsUpgrade',
+        source: 'LINKEDIN',
+      },
+      {
+        id: 'cred-10',
+        title: 'Supabase Bootcamp',
+        issuer: 'LetsUpgrade',
+        source: 'LINKEDIN',
+      },
+      {
+        id: 'cred-11',
+        title: 'Google Cloud Credential',
+        issuer: 'Google Cloud Skills Boost',
+        source: 'LINKEDIN',
+      },
+    ],
+    languages: [
+      { name: 'English', proficiency: 'Fluent', level: 'Professional Working' },
+      { name: 'Telugu', proficiency: 'Native', level: 'First Language' },
+      { name: 'Hindi', proficiency: 'Working', level: 'Conversational' },
+      { name: 'Japanese', proficiency: 'Intermediate', level: 'JLPT In Progress' },
+    ],
+  },
+
+  contact: {
+    sectionLabel: '07 / GET IN TOUCH',
+    headlinePart1: "LET'S BUILD",
+    headlinePart2: 'SOMETHING',
+    headlinePart3: 'USEFUL.',
+    supportingText:
+      "I'm open to software engineering, AI/ML, full-stack and automation opportunities, and I enjoy discussing practical technical problems and ideas.",
+    email: YOUR_EMAIL,
+    linkedin: YOUR_LINKEDIN_URL,
+    github: YOUR_GITHUB_URL,
+  },
+};

@@ -1,0 +1,181 @@
+export interface ProjectArchitectureTab {
+  id: string;
+  label: string;
+  description: string;
+  steps?: {
+    step: string;
+    title: string;
+    detail: string;
+    tag?: string;
+  }[];
+  specDetails?: {
+    key: string;
+    value: string;
+  }[];
+  outputPreview?: {
+    type: 'metric' | 'log' | 'report' | 'flow';
+    content: string | Record<string, unknown> | string[];
+  };
+}
+
+export interface ProjectItem {
+  id: string;
+  number: string;
+  title: string;
+  category: string;
+  description: string;
+  technologies: string[];
+  verifiedFacts: string[];
+  githubUrl: string;
+  liveUrl?: string;
+  architectureTabs: ProjectArchitectureTab[];
+  visualFlow: string[];
+}
+
+export interface ExperienceItem {
+  id: string;
+  role: string;
+  organization: string;
+  subheading?: string;
+  period: string;
+  accomplishments: string[];
+  technicalScope: string[];
+}
+
+export interface SkillCategory {
+  id: string;
+  number: string;
+  title: string;
+  description?: string;
+  isProjectLevel?: boolean;
+  skills: {
+    name: string;
+    highlight?: boolean;
+    tag?: string;
+  }[];
+}
+
+export interface AchievementItem {
+  id: string;
+  title: string;
+  issuer: string;
+  year?: string;
+  source: 'RESUME' | 'LINKEDIN';
+  featured?: boolean;
+  featuredBadge?: string;
+  link?: string;
+}
+
+export interface LanguageItem {
+  name: string;
+  proficiency: string;
+  level: string;
+}
+
+export interface StatusBlock {
+  number: string;
+  category: string;
+  detail: string;
+}
+
+export interface PortfolioData {
+  personal: {
+    name: string;
+    fullName: string;
+    surname: string;
+    monogram: string;
+    displayName: string;
+    metaLocation: string;
+    gradYear: string;
+    location: string;
+    phone: string;
+    email: string;
+    linkedin: string;
+    github: string;
+    degree: string;
+    college: string;
+    cgpa: string;
+    tagline: string;
+    narrative: string;
+    engineeringFocus: string[];
+    availability: string;
+  };
+  statusBlocks: StatusBlock[];
+  about: {
+    sectionLabel: string;
+    headline: string;
+    bio: string[];
+    engineeringPerspective: string;
+    education: {
+      degree: string;
+      institution: string;
+      period: string;
+      cgpa: string;
+      intermediate: {
+        degree: string;
+        institution: string;
+        period: string;
+        score: string;
+      };
+    };
+    location: string;
+    primaryFocus: string[];
+  };
+  toolkit: {
+    sectionLabel: string;
+    headline: string;
+    categories: SkillCategory[];
+  };
+  projects: {
+    sectionLabel: string;
+    headline: string;
+    supportingText: string;
+    items: ProjectItem[];
+  };
+  experience: {
+    sectionLabel: string;
+    headline: string;
+    items: ExperienceItem[];
+  };
+  community: {
+    sectionLabel: string;
+    headline: string;
+    leadTitle: string;
+    leadRole: string;
+    organization: string;
+    period: string;
+    accomplishments: string[];
+    scopeChips: string[];
+    hackathonHighlight: {
+      title: string;
+      event: string;
+      date: string;
+      project: string;
+      description: string;
+      role: string;
+    };
+  };
+  signals: {
+    sectionLabel: string;
+    headline: string;
+    legendTier: {
+      title: string;
+      tier: string;
+      cohort: string;
+      issuer: string;
+      description: string;
+    };
+    credentials: AchievementItem[];
+    languages: LanguageItem[];
+  };
+  contact: {
+    sectionLabel: string;
+    headlinePart1: string;
+    headlinePart2: string;
+    headlinePart3: string;
+    supportingText: string;
+    email: string;
+    linkedin: string;
+    github: string;
+  };
+}
