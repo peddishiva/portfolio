@@ -1,3 +1,5 @@
+'use client';
+
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
 type Theme = 'light' | 'dark';
@@ -5,6 +7,7 @@ type Theme = 'light' | 'dark';
 interface ThemeContextType {
   theme: Theme;
   isDark: boolean;
+  mounted: boolean;
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
 }
@@ -12,23 +15,12 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [theme, setThemeState] = useState<Theme>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('portfolio-theme') || localStorage.getItem('theme-mode');
-        if (saved === 'dark' || saved === 'light') {
-          return saved;
-        }
-      } catch (e) {
-        // ignore localStorage access issues
-      }
-      // Mandatory requirement: Default theme = LIGHT for first-time visitors
-      return 'light';
-    }
-    return 'light';
-  });
+  // Deterministic initial state for SSR and first client hydration pass
+  const [theme, setThemeState] = useState<Theme>('light');
+  const [mounted, setMounted] = useState(false);
 
   const applyTheme = (newTheme: Theme) => {
+    if (typeof document === 'undefined') return;
     const root = document.documentElement;
     if (newTheme === 'dark') {
       root.classList.add('dark');
@@ -45,14 +37,26 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     try {
       localStorage.setItem('portfolio-theme', newTheme);
       localStorage.setItem('theme-mode', newTheme);
-    } catch (e) {
+    } catch {
       // ignore localStorage write issues
     }
   };
 
+  // Sync with localStorage on client mount after hydration has completed
   useEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
+    setMounted(true);
+    try {
+      const saved = localStorage.getItem('portfolio-theme') || localStorage.getItem('theme-mode');
+      if (saved === 'dark' || saved === 'light') {
+        setThemeState(saved);
+        applyTheme(saved);
+        return;
+      }
+    } catch {
+      // ignore localStorage access issues
+    }
+    applyTheme('light');
+  }, []);
 
   const toggleTheme = () => {
     setThemeState((prev) => {
@@ -71,7 +75,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <ThemeContext.Provider
       value={{
         theme,
-        isDark: theme === 'dark',
+        isDark: mounted ? theme === 'dark' : false,
+        mounted,
         toggleTheme,
         setTheme,
       }}
@@ -88,3 +93,4 @@ export const useTheme = (): ThemeContextType => {
   }
   return context;
 };
+

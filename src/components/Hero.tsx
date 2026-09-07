@@ -1,9 +1,16 @@
+'use client';
+
 import React from 'react';
 import { portfolioData } from '../data/portfolioData';
 import { ArrowDown, ArrowUpRight, Mail, Github, Linkedin } from 'lucide-react';
+import { PortfolioData } from '../types';
 
-export const Hero: React.FC = () => {
-  const { personal } = portfolioData;
+interface HeroProps {
+  personal?: PortfolioData['personal'];
+}
+
+export const Hero: React.FC<HeroProps> = ({ personal: propPersonal }) => {
+  const personal = propPersonal || portfolioData.personal;
 
   const handleScrollToWork = (e: React.MouseEvent) => {
     e.preventDefault();

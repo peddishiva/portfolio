@@ -1,9 +1,16 @@
+'use client';
+
 import React, { useState } from 'react';
 import { portfolioData } from '../data/portfolioData';
 import { Mail, Linkedin, Github, Copy, Check, Send, ArrowUpRight } from 'lucide-react';
+import { PortfolioData } from '../types';
 
-export const Contact: React.FC = () => {
-  const { contact } = portfolioData;
+interface ContactProps {
+  contact?: PortfolioData['contact'];
+}
+
+export const Contact: React.FC<ContactProps> = ({ contact: propContact }) => {
+  const contact = propContact || portfolioData.contact;
 
   const [senderName, setSenderName] = useState('');
   const [subject, setSubject] = useState('');

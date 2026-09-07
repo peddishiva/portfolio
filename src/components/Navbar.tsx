@@ -1,10 +1,17 @@
+'use client';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { portfolioData } from '../data/portfolioData';
 import { ThemeToggle } from './ThemeToggle';
 import { Menu, X, ArrowUpRight, Mail } from 'lucide-react';
+import { PortfolioData } from '../types';
 
-export const Navbar: React.FC = () => {
-  const { personal } = portfolioData;
+interface NavbarProps {
+  personal?: PortfolioData['personal'];
+}
+
+export const Navbar: React.FC<NavbarProps> = ({ personal: propPersonal }) => {
+  const personal = propPersonal || portfolioData.personal;
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>('');

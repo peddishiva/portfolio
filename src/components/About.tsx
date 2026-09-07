@@ -1,9 +1,14 @@
 import React from 'react';
 import { portfolioData } from '../data/portfolioData';
 import { GraduationCap, MapPin, Compass } from 'lucide-react';
+import { PortfolioData } from '../types';
 
-export const About: React.FC = () => {
-  const { about } = portfolioData;
+interface AboutProps {
+  about?: PortfolioData['about'];
+}
+
+export const About: React.FC<AboutProps> = ({ about: propAbout }) => {
+  const about = propAbout || portfolioData.about;
 
   return (
     <section
@@ -29,7 +34,7 @@ export const About: React.FC = () => {
         {/* Narrative & Engineering Perspective */}
         <div className="mt-12 grid grid-cols-1 lg:grid-cols-12 gap-10">
           <div className="lg:col-span-7 space-y-6">
-            {about.bio.map((paragraph, idx) => (
+            {(Array.isArray(about.bio) ? about.bio : []).map((paragraph, idx) => (
               <p
                 key={idx}
                 className="font-sans text-base sm:text-lg text-[#111111] dark:text-[#F5F5F2] opacity-90 leading-relaxed"
@@ -50,7 +55,7 @@ export const About: React.FC = () => {
                 </span>
               </div>
               <p className="font-sans text-sm sm:text-base font-medium text-[#111111] dark:text-[#F5F5F2] leading-snug">
-                "{about.engineeringPerspective}"
+                "{about.engineeringPerspective || portfolioData.about.engineeringPerspective}"
               </p>
             </div>
           </div>
@@ -64,31 +69,35 @@ export const About: React.FC = () => {
                   <GraduationCap className="w-4 h-4 text-[#111111] dark:text-[#F5F5F2]" />
                   EDUCATION
                 </span>
-                <span className="font-mono text-xs font-bold text-[#111111] dark:text-[#F5F5F2] border border-[#D8D8D5] dark:border-[#333333] px-2 py-0.5">
-                  CGPA: {about.education.cgpa}
-                </span>
+                {about.education?.cgpa && (
+                  <span className="font-mono text-xs font-bold text-[#111111] dark:text-[#F5F5F2] border border-[#D8D8D5] dark:border-[#333333] px-2 py-0.5">
+                    CGPA: {about.education.cgpa}
+                  </span>
+                )}
               </div>
               <h3 className="font-sans text-base font-bold text-[#111111] dark:text-[#F5F5F2]">
-                {about.education.degree}
+                {about.education?.degree || portfolioData.about.education.degree}
               </h3>
               <p className="font-sans text-sm text-[#666666] dark:text-[#A8A8A8] mt-1">
-                {about.education.institution}
+                {about.education?.institution || portfolioData.about.education.institution}
               </p>
               <div className="mt-3 pt-3 border-t border-[#D8D8D5] dark:border-[#333333] flex items-center justify-between font-mono text-xs text-[#666666] dark:text-[#A8A8A8]">
-                <span>{about.education.period}</span>
+                <span>{about.education?.period || portfolioData.about.education.period}</span>
                 <span>UNDERGRADUATE</span>
               </div>
 
               {/* Intermediate highlight */}
-              <div className="mt-4 pt-3 border-t border-dashed border-[#D8D8D5] dark:border-[#333333]">
-                <div className="flex items-center justify-between font-mono text-[11px] text-[#666666] dark:text-[#A8A8A8]">
-                  <span>INTERMEDIATE (MPC)</span>
-                  <span className="font-bold text-[#111111] dark:text-[#F5F5F2]">{about.education.intermediate.score}</span>
+              {about.education?.intermediate && (
+                <div className="mt-4 pt-3 border-t border-dashed border-[#D8D8D5] dark:border-[#333333]">
+                  <div className="flex items-center justify-between font-mono text-[11px] text-[#666666] dark:text-[#A8A8A8]">
+                    <span>{about.education.intermediate.degree || 'INTERMEDIATE (MPC)'}</span>
+                    <span className="font-bold text-[#111111] dark:text-[#F5F5F2]">{about.education.intermediate.score}</span>
+                  </div>
+                  <div className="font-sans text-xs text-[#666666] dark:text-[#A8A8A8] mt-0.5">
+                    {about.education.intermediate.institution} · {about.education.intermediate.period}
+                  </div>
                 </div>
-                <div className="font-sans text-xs text-[#666666] dark:text-[#A8A8A8] mt-0.5">
-                  {about.education.intermediate.institution} · {about.education.intermediate.period}
-                </div>
-              </div>
+              )}
             </div>
 
             {/* Location & Focus Row */}
@@ -100,7 +109,7 @@ export const About: React.FC = () => {
                   LOCATION
                 </span>
                 <p className="font-sans text-base font-bold text-[#111111] dark:text-[#F5F5F2]">
-                  {about.location}
+                  {about.location || portfolioData.about.location}
                 </p>
                 <span className="font-mono text-[11px] text-[#666666] dark:text-[#A8A8A8] mt-2 block">
                   UTC+05:30 (IST)
@@ -114,7 +123,7 @@ export const About: React.FC = () => {
                   CORE PILLARS
                 </span>
                 <ul className="space-y-1.5 font-mono text-xs text-[#111111] dark:text-[#F5F5F2]">
-                  {about.primaryFocus.map((item, idx) => (
+                  {(Array.isArray(about.primaryFocus) ? about.primaryFocus : portfolioData.about.primaryFocus).map((item, idx) => (
                     <li key={idx} className="flex items-center gap-1.5">
                       <span className="text-[#666666] dark:text-[#A8A8A8]">›</span>
                       <span>{item}</span>

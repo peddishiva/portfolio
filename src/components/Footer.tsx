@@ -1,9 +1,16 @@
+'use client';
+
 import React from 'react';
 import { portfolioData } from '../data/portfolioData';
 import { ArrowUp } from 'lucide-react';
+import { PortfolioData } from '../types';
 
-export const Footer: React.FC = () => {
-  const { personal } = portfolioData;
+interface FooterProps {
+  personal?: PortfolioData['personal'];
+}
+
+export const Footer: React.FC<FooterProps> = ({ personal: propPersonal }) => {
+  const personal = propPersonal || portfolioData.personal;
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -52,6 +59,13 @@ export const Footer: React.FC = () => {
               className="hover:text-[#111111] dark:hover:text-[#F5F5F2] transition-colors uppercase"
             >
               Email
+            </a>
+            <span>·</span>
+            <a
+              href="/admin"
+              className="hover:text-[#111111] dark:hover:text-[#F5F5F2] transition-colors uppercase opacity-75 hover:opacity-100"
+            >
+              Admin
             </a>
             <span>·</span>
             <button

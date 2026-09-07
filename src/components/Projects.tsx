@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { portfolioData } from '../data/portfolioData';
 import {
@@ -9,9 +11,14 @@ import {
   ArrowRight,
   ChevronRight,
 } from 'lucide-react';
+import { PortfolioData } from '../types';
 
-export const Projects: React.FC = () => {
-  const { projects } = portfolioData;
+interface ProjectsProps {
+  projects?: PortfolioData['projects'];
+}
+
+export const Projects: React.FC<ProjectsProps> = ({ projects: propProjects }) => {
+  const projects = propProjects || portfolioData.projects;
 
   // Track active architecture tab per project
   const [activeTabs, setActiveTabs] = useState<Record<string, string>>({
@@ -54,11 +61,27 @@ export const Projects: React.FC = () => {
 
         {/* Projects List */}
         <div className="mt-12 space-y-12">
-          {projects.items.map((project) => {
-            const currentTabId = activeTabs[project.id] || project.architectureTabs[0]?.id;
+          {(projects.items || []).map((project) => {
+            const tabs = Array.isArray(project.architectureTabs) && project.architectureTabs.length > 0
+              ? project.architectureTabs
+              : [
+                  {
+                    id: 'overview',
+                    label: 'OVERVIEW',
+                    description: project.description || 'Project architecture details will be added soon.',
+                    steps: [],
+                  },
+                ];
+
+            const currentTabId = activeTabs[project.id] || tabs[0]?.id || 'overview';
             const currentTab =
-              project.architectureTabs.find((t) => t.id === currentTabId) ||
-              project.architectureTabs[0];
+              tabs.find((t) => t.id === currentTabId) ||
+              tabs[0] || {
+                id: 'overview',
+                label: 'OVERVIEW',
+                description: project.description || 'Project architecture details will be added soon.',
+                steps: [],
+              };
 
             const articleId =
               project.id === 'proj-1'
@@ -67,7 +90,13 @@ export const Projects: React.FC = () => {
                 ? 'project-ai-career-advisor'
                 : project.id === 'proj-3'
                 ? 'project-jarvis'
-                : 'project-financial-fraud-detection';
+                : project.id === 'proj-4'
+                ? 'project-financial-fraud-detection'
+                : `project-${project.id}`;
+
+            const verifiedFacts = Array.isArray(project.verifiedFacts) ? project.verifiedFacts : [];
+            const technologies = Array.isArray(project.technologies) ? project.technologies : [];
+            const visualFlow = Array.isArray(project.visualFlow) ? project.visualFlow : [];
 
             return (
               <article
@@ -120,7 +149,7 @@ export const Projects: React.FC = () => {
                         <span>VERIFIED IMPLEMENTATION FACTS</span>
                       </div>
                       <ul className="space-y-2 font-mono text-xs text-[#111111] dark:text-[#F5F5F2]">
-                        {project.verifiedFacts.map((fact, fIdx) => (
+                        {verifiedFacts.map((fact, fIdx) => (
                           <li key={fIdx} className="flex items-start gap-2">
                             <span className="text-[#666666] dark:text-[#A8A8A8] select-none mt-0.5">▪</span>
                             <span className="leading-snug">{fact}</span>
@@ -135,7 +164,7 @@ export const Projects: React.FC = () => {
                         // TECHNOLOGIES & LIBRARIES
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {project.technologies.map((tech, tIdx) => (
+                        {technologies.map((tech, tIdx) => (
                           <span
                             key={tIdx}
                             className="px-2.5 py-1 bg-[#E8E8E5] dark:bg-[#222222] text-[#111111] dark:text-[#F5F5F2] border border-[#D8D8D5] dark:border-[#333333] font-mono text-xs"
@@ -158,16 +187,16 @@ export const Projects: React.FC = () => {
                             END-TO-END PIPELINE FLOW
                           </span>
                           <span className="font-mono text-[10px] text-[#666666] dark:text-[#A8A8A8]">
-                            {project.visualFlow.length} STAGES
+                            {visualFlow.length} STAGES
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 p-3 bg-white dark:bg-[#181818] border border-[#D8D8D5] dark:border-[#333333]">
-                          {project.visualFlow.map((step, sIdx) => (
+                          {visualFlow.map((step, sIdx) => (
                             <React.Fragment key={sIdx}>
                               <span className="font-mono text-[11px] font-medium text-[#111111] dark:text-[#F5F5F2] px-1.5 py-0.5 bg-[#E8E8E5] dark:bg-[#222222]">
                                 {step}
                               </span>
-                              {sIdx < project.visualFlow.length - 1 && (
+                              {sIdx < visualFlow.length - 1 && (
                                 <ArrowRight className="w-3 h-3 text-[#666666] dark:text-[#A8A8A8] flex-shrink-0" />
                               )}
                             </React.Fragment>
@@ -177,7 +206,7 @@ export const Projects: React.FC = () => {
 
                       {/* Architecture Tabs Navigation */}
                       <div className="border-b border-[#D8D8D5] dark:border-[#333333] flex flex-wrap gap-1">
-                        {project.architectureTabs.map((tab) => (
+                        {tabs.map((tab) => (
                           <button
                             key={tab.id}
                             type="button"

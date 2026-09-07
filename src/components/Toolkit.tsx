@@ -1,9 +1,16 @@
+'use client';
+
 import React, { useState } from 'react';
 import { portfolioData } from '../data/portfolioData';
 import { Terminal, Cpu, Layers, Wrench, Sparkles } from 'lucide-react';
+import { PortfolioData } from '../types';
 
-export const Toolkit: React.FC = () => {
-  const { toolkit } = portfolioData;
+interface ToolkitProps {
+  toolkit?: PortfolioData['toolkit'];
+}
+
+export const Toolkit: React.FC<ToolkitProps> = ({ toolkit: propToolkit }) => {
+  const toolkit = propToolkit || portfolioData.toolkit;
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
 
   const getCategoryIcon = (number: string) => {
@@ -46,7 +53,7 @@ export const Toolkit: React.FC = () => {
 
         {/* Categories Grid */}
         <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {toolkit.categories.map((category) => {
+          {(toolkit.categories || []).map((category) => {
             const isHovered = activeCategoryId === category.id;
             return (
               <div
@@ -92,7 +99,7 @@ export const Toolkit: React.FC = () => {
 
                   {/* Skills Pills / Rectangular Chips */}
                   <div className="flex flex-wrap gap-2">
-                    {category.skills.map((skill, sIdx) => (
+                    {(category.skills || []).map((skill, sIdx) => (
                       <div
                         key={sIdx}
                         className="px-3 py-1.5 font-mono text-xs transition-colors flex items-center gap-1.5 border bg-white dark:bg-[#181818] text-[#111111] dark:text-[#F5F5F2] border-[#D8D8D5] dark:border-[#333333] hover:border-[#111111] dark:hover:border-[#F5F5F2]"

@@ -1,8 +1,13 @@
 import React from 'react';
 import { portfolioData } from '../data/portfolioData';
+import { StatusBlock } from '../types';
 
-export const StatusStrip: React.FC = () => {
-  const { statusBlocks } = portfolioData;
+interface StatusStripProps {
+  statusBlocks?: StatusBlock[];
+}
+
+export const StatusStrip: React.FC<StatusStripProps> = ({ statusBlocks: propBlocks }) => {
+  const statusBlocks = propBlocks || portfolioData.statusBlocks;
 
   return (
     <section
