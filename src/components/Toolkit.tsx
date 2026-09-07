@@ -35,11 +35,11 @@ export const Toolkit: React.FC = () => {
             <span className="font-mono text-[10px] tracking-widest uppercase text-[#666666] dark:text-[#A8A8A8]">
               {toolkit.sectionLabel}
             </span>
-            <h2 className="font-sans text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter text-[#111111] dark:text-[#F5F5F2] mt-2">
+            <h2 className="font-sans text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black tracking-tighter text-[#111111] dark:text-[#F5F5F2] mt-2 break-words">
               {toolkit.headline}
             </h2>
           </div>
-          <span className="font-mono text-[10px] text-[#666666] dark:text-[#A8A8A8] tracking-widest uppercase self-start sm:self-auto">
+          <span className="font-mono text-[10px] text-[#666666] dark:text-[#A8A8A8] tracking-widest uppercase self-start sm:self-auto shrink-0">
             [ 02 // TECHNICAL STACK ]
           </span>
         </div>
@@ -95,21 +95,11 @@ export const Toolkit: React.FC = () => {
                     {category.skills.map((skill, sIdx) => (
                       <div
                         key={sIdx}
-                        className={`px-3 py-1.5 font-mono text-xs transition-colors flex items-center gap-1.5 border ${
-                          skill.highlight
-                            ? 'bg-[#111111] dark:bg-[#F5F5F2] text-[#F5F5F2] dark:text-[#111111] border-[#111111] dark:border-[#F5F5F2] font-semibold'
-                            : 'bg-white dark:bg-[#181818] text-[#111111] dark:text-[#F5F5F2] border-[#D8D8D5] dark:border-[#333333] hover:border-[#111111] dark:hover:border-[#F5F5F2]'
-                        }`}
+                        className="px-3 py-1.5 font-mono text-xs transition-colors flex items-center gap-1.5 border bg-white dark:bg-[#181818] text-[#111111] dark:text-[#F5F5F2] border-[#D8D8D5] dark:border-[#333333] hover:border-[#111111] dark:hover:border-[#F5F5F2]"
                       >
                         <span>{skill.name}</span>
                         {skill.tag && (
-                          <span
-                            className={`text-[9px] px-1 py-0.2 tracking-wider ${
-                              skill.highlight
-                                ? 'bg-white/20 dark:bg-black/20 text-current'
-                                : 'bg-[#E8E8E5] dark:bg-[#252525] text-[#666666] dark:text-[#A8A8A8]'
-                            }`}
-                          >
+                          <span className="text-[9px] px-1.5 py-0.5 tracking-wider bg-[#E8E8E5] dark:bg-[#252525] text-[#666666] dark:text-[#A8A8A8]">
                             {skill.tag}
                           </span>
                         )}

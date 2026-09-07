@@ -86,7 +86,7 @@ export const portfolioData: PortfolioData = {
 
   toolkit: {
     sectionLabel: '02 / THINGS I WORK WITH',
-    headline: 'AI, CODE & AUTOMATION',
+    headline: 'AI, CLOUD, SYSTEMS, CODE & AUTOMATION',
     categories: [
       {
         id: 'cat-1',
@@ -745,68 +745,72 @@ export const portfolioData: PortfolioData = {
     credentials: [
       {
         id: 'cred-1',
+        number: '01', organization: 'Oracle', description: "Completed Oracle's AI certification program.", issuedBy: 'Oracle', badge: 'CERTIFIED AI PRACTITIONER',
         title: 'Oracle AI Certification',
         issuer: 'Oracle',
         source: 'RESUME',
       },
       {
         id: 'cred-2',
+        number: '02', organization: 'Google Cloud', description: 'Completed the Google Associate Cloud Engineer certification.', issuedBy: 'Google Cloud', badge: 'GOOGLE CLOUD CERTIFIED', year: '2026',
         title: 'Google Associate Cloud Engineer',
         issuer: 'Google Cloud',
         source: 'RESUME',
       },
       {
         id: 'cred-3',
+        number: '03', organization: 'NPTEL / IIT', description: 'Completed the NPTEL Python for Data Science certification.', issuedBy: 'NPTEL / IIT', badge: 'IIT ACADEMIC CREDENTIAL',
         title: 'NPTEL — Python for Data Science',
         issuer: 'NPTEL / IIT',
         source: 'RESUME',
       },
       {
         id: 'cred-4',
+        number: '04', organization: 'NPTEL / IIT', description: 'Completed the NPTEL Natural Language Processing certification.', issuedBy: 'NPTEL / IIT', badge: 'IIT ACADEMIC CREDENTIAL',
         title: 'NPTEL — Natural Language Processing',
         issuer: 'NPTEL / IIT',
         source: 'RESUME',
       },
       {
         id: 'cred-5',
+        number: '05', organization: 'Infosys Springboard', description: 'Completed the AI Developer Internship through Infosys Springboard 6.0.', issuedBy: 'Infosys Springboard', badge: 'INTERNSHIP COMPLETION', year: '2025 - 2026',
         title: 'AI Developer Intern — Infosys Springboard 6.0',
         issuer: 'Infosys Springboard',
         source: 'RESUME',
       },
       {
         id: 'cred-6',
+        number: '06', organization: 'Salesforce', description: 'Completed the Salesforce Agentforce Specialist credential.', issuedBy: 'Salesforce', badge: 'AGENTFORCE SPECIALIST',
         title: 'Agentforce Specialist',
         issuer: 'Salesforce',
         source: 'LINKEDIN',
       },
       {
         id: 'cred-7',
+        number: '07', organization: 'Accenture', description: 'Honored in the Accenture iAspire Go for Gold contest.', issuedBy: 'Accenture', badge: 'GOLD CONTEST HONOREE',
         title: 'Go for Gold Contest in iAspire',
         issuer: 'Accenture',
         source: 'LINKEDIN',
       },
       {
         id: 'cred-8',
+        number: '08', organization: 'KLH University', description: 'Completed the KLH University 24-Hour Hackathon.', issuedBy: 'KLH University', badge: '24HR HACKATHON PARTICIPANT',
         title: 'KLH University 24hrs Hackathon Certification',
         issuer: 'KLH University',
         source: 'LINKEDIN',
       },
       {
         id: 'cred-9',
+        number: '09', organization: 'LetsUpgrade', description: 'Completed the n8n automation crash course.', issuedBy: 'LetsUpgrade', badge: 'AUTOMATION PRACTITIONER',
         title: 'N8N Crash Course',
         issuer: 'LetsUpgrade',
         source: 'LINKEDIN',
       },
       {
         id: 'cred-10',
+        number: '10', organization: 'LetsUpgrade', description: 'Completed the Supabase engineering bootcamp.', issuedBy: 'LetsUpgrade', badge: 'DATABASE SPECIALIST',
         title: 'Supabase Bootcamp',
         issuer: 'LetsUpgrade',
-        source: 'LINKEDIN',
-      },
-      {
-        id: 'cred-11',
-        title: 'Google Cloud Credential',
-        issuer: 'Google Cloud Skills Boost',
         source: 'LINKEDIN',
       },
     ],

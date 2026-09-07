@@ -57,13 +57,21 @@ export interface SkillCategory {
 
 export interface AchievementItem {
   id: string;
+  number?: string;
   title: string;
+  organization?: string;
   issuer: string;
+  category?: string;
   year?: string;
-  source: 'RESUME' | 'LINKEDIN';
+  featuredLabel?: string;
+  tier?: string;
+  description?: string;
+  issuedBy?: string;
+  verifiedLabel?: string;
+  badge?: string;
+  source?: 'RESUME' | 'LINKEDIN';
   featured?: boolean;
   featuredBadge?: string;
-  link?: string;
 }
 
 export interface LanguageItem {

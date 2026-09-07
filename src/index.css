@@ -94,6 +94,21 @@
 }
 
 /* Custom technical styling */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fadeIn {
+  animation: fadeIn 300ms ease-out forwards;
+}
+
 html {
   scroll-behavior: smooth;
   font-family: var(--font-sans);
