@@ -4,6 +4,7 @@ import '../index.css';
 import { ThemeProvider } from '@/context/ThemeContext';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://shivapeddi.vercel.app'),
   title: 'Shiva Peddi - Portfolio',
   description:
     'Personal portfolio of Shiva Peddi — Computer Science undergraduate specializing in applied AI/ML, NLP, and full-stack engineering.',
@@ -11,10 +12,16 @@ export const metadata: Metadata = {
     title: 'Shiva Peddi - Portfolio',
     description:
       'Personal portfolio of Shiva Peddi — Computer Science undergraduate specializing in applied AI/ML, NLP, and full-stack engineering.',
+    url: '/',
+    siteName: 'Shiva Peddi Portfolio',
+    locale: 'en_US',
     type: 'website',
   },
   twitter: {
-    card: 'summary_large_image',
+    card: 'summary',
+    title: 'Shiva Peddi - Portfolio',
+    description:
+      'Personal portfolio of Shiva Peddi — Computer Science undergraduate specializing in applied AI/ML, NLP, and full-stack engineering.',
   },
   icons: {
     icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%23111111'/><text x='16' y='21' font-size='13' font-family='monospace' font-weight='bold' fill='%23F5F5F2' text-anchor='middle'>SP</text></svg>",

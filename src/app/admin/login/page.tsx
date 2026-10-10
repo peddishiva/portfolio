@@ -12,30 +12,7 @@ import {
   Lock,
   Mail,
   Loader2,
-  Database,
-  Copy,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  KeyRound,
-  RefreshCw,
 } from 'lucide-react';
-
-interface SupabaseStatus {
-  configured: boolean;
-  env: {
-    supabaseUrl: boolean;
-    anonKey: boolean;
-    serviceRoleKey: boolean;
-  };
-  tables: Record<string, boolean>;
-  allTablesReady: boolean;
-  readyTablesCount: number;
-  totalTables: number;
-  userCount: number;
-  users: { id: string; email?: string }[];
-  migrationSql: string;
-}
 
 export default function AdminLoginPage() {
   const { navigate } = useAppNavigation();
@@ -45,90 +22,17 @@ export default function AdminLoginPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Status & schema discovery
-  const [status, setStatus] = useState<SupabaseStatus | null>(null);
-  const [checkingStatus, setCheckingStatus] = useState(true);
-  const [showMigrationHelp, setShowMigrationHelp] = useState(false);
-  const [copiedSql, setCopiedSql] = useState(false);
-
-  // Bootstrap account state
-  const [bootstrapOpen, setBootstrapOpen] = useState(false);
-  const [bootstrapPassword, setBootstrapPassword] = useState('');
-  const [bootstrapLoading, setBootstrapLoading] = useState(false);
-  const [bootstrapMsg, setBootstrapMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  const fetchStatus = async () => {
-    setCheckingStatus(true);
-    try {
-      const res = await fetch('/api/admin/status');
-      if (res.ok) {
-        const data = await res.json();
-        setStatus(data);
-        if (data && !data.allTablesReady) {
-          setShowMigrationHelp(true);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to fetch status:', e);
-    } finally {
-      setCheckingStatus(false);
-    }
-  };
-
   useEffect(() => {
-    fetchStatus();
-
     if (typeof window !== 'undefined') {
       const search = new URLSearchParams(window.location.search);
       const queryError = search.get('error');
       if (queryError === 'unauthorized') {
         setErrorMsg('This account is not authorized as an administrator. Please contact Shiva Peddi.');
+      } else if (queryError === 'configuration') {
+        setErrorMsg('System configuration error: Database client could not be initialized.');
       }
     }
   }, []);
-
-  const handleCopySql = () => {
-    if (!status?.migrationSql) return;
-    navigator.clipboard.writeText(status.migrationSql);
-    setCopiedSql(true);
-    setTimeout(() => setCopiedSql(false), 3000);
-  };
-
-  const handleBootstrapAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBootstrapLoading(true);
-    setBootstrapMsg(null);
-
-    try {
-      const res = await fetch('/api/admin/bootstrap', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: 'peddishiva63@gmail.com',
-          password: bootstrapPassword,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to initialize account');
-      }
-
-      setBootstrapMsg({
-        type: 'success',
-        text: 'Admin account credentials updated successfully! You can now sign in below.',
-      });
-      setPassword(bootstrapPassword);
-      fetchStatus();
-    } catch (err: any) {
-      setBootstrapMsg({
-        type: 'error',
-        text: err.message || 'Error configuring admin account',
-      });
-    } finally {
-      setBootstrapLoading(false);
-    }
-  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -138,6 +42,12 @@ export default function AdminLoginPage() {
 
     try {
       const supabase = createClient();
+      if (!supabase) {
+        setErrorMsg('Database configuration missing. Please verify NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.');
+        setLoading(false);
+        return;
+      }
+
       const loginPromise = supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
@@ -238,97 +148,6 @@ export default function AdminLoginPage() {
 
       {/* Main Container */}
       <div className="max-w-xl w-full mx-auto my-auto py-8 space-y-6">
-        {/* Environment & Connectivity Notice */}
-        {status?.configured && (
-          <div className="border border-[#D8D8D5] dark:border-[#333333] bg-white dark:bg-[#181818] p-4 text-xs font-mono">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="font-bold text-[#111111] dark:text-[#F5F5F2]">
-                  Supabase Environment Connected
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={fetchStatus}
-                disabled={checkingStatus}
-                className="text-[10px] text-[#666666] dark:text-[#A8A8A8] hover:text-[#111111] dark:hover:text-[#F5F5F2] inline-flex items-center gap-1 cursor-pointer"
-              >
-                <RefreshCw className={`w-3 h-3 ${checkingStatus ? 'animate-spin' : ''}`} />
-                <span>Refresh</span>
-              </button>
-            </div>
-            <div className="mt-2 text-[11px] text-[#666666] dark:text-[#A8A8A8] flex flex-wrap gap-x-4 gap-y-1">
-              <span>URL: Active</span>
-              <span>Anon Key: Active</span>
-              <span>Service Role: Active</span>
-              <span>
-                Tables Online: {status.readyTablesCount}/{status.totalTables}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Database Migration Assistant (if tables not yet created in Supabase) */}
-        {status && !status.allTablesReady && (
-          <div className="border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20 p-5 text-xs text-amber-900 dark:text-amber-200 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
-                <Database className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-                <div>
-                  <div className="font-bold">Database Schema Migration Required</div>
-                  <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
-                    Your Supabase keys are connected, but the 11 database tables have not been created yet in PostgreSQL.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowMigrationHelp(!showMigrationHelp)}
-                className="text-amber-800 dark:text-amber-300 hover:underline text-[10px] font-mono shrink-0 flex items-center gap-1 cursor-pointer"
-              >
-                {showMigrationHelp ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                <span>{showMigrationHelp ? 'Hide' : 'View Steps'}</span>
-              </button>
-            </div>
-
-            {showMigrationHelp && (
-              <div className="pt-2 border-t border-amber-200 dark:border-amber-900/40 space-y-3 font-mono text-[11px]">
-                <ol className="list-decimal list-inside space-y-1.5 text-amber-900 dark:text-amber-200">
-                  <li>
-                    Open your <strong>Supabase Project Dashboard</strong>.
-                  </li>
-                  <li>
-                    Navigate to the <strong>SQL Editor</strong> tab on the left sidebar.
-                  </li>
-                  <li>
-                    Click <strong>"New query"</strong>, paste the migration SQL, and click <strong>"Run"</strong>.
-                  </li>
-                </ol>
-
-                <div className="flex items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleCopySql}
-                    className="inline-flex items-center gap-1.5 bg-amber-900 text-amber-100 dark:bg-amber-200 dark:text-amber-950 px-3 py-1.5 text-xs font-mono font-bold uppercase tracking-wider hover:opacity-90 transition-opacity cursor-pointer"
-                  >
-                    {copiedSql ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedSql ? 'Copied to Clipboard!' : 'Copy Migration SQL'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={fetchStatus}
-                    className="inline-flex items-center gap-1 text-[11px] underline hover:no-underline cursor-pointer"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    <span>Check Tables Again</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Login Card */}
         <div className="border border-[#D8D8D5] dark:border-[#333333] bg-white dark:bg-[#181818] p-8 sm:p-10 shadow-sm relative">
           <div className="absolute top-0 left-0 right-0 h-1 bg-[#111111] dark:bg-[#F5F5F2]" />
@@ -418,65 +237,6 @@ export default function AdminLoginPage() {
               )}
             </button>
           </form>
-
-          {/* Account Bootstrap Utility */}
-          <div className="mt-6 pt-5 border-t border-[#EDEDEA] dark:border-[#262626]">
-            <button
-              type="button"
-              onClick={() => setBootstrapOpen(!bootstrapOpen)}
-              className="w-full flex items-center justify-between text-[11px] font-mono text-[#666666] dark:text-[#A8A8A8] hover:text-[#111111] dark:hover:text-[#F5F5F2] cursor-pointer"
-            >
-              <span className="flex items-center gap-1.5">
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>First time or forgot password? Set Admin Password</span>
-              </span>
-              {bootstrapOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-            </button>
-
-            {bootstrapOpen && (
-              <form onSubmit={handleBootstrapAccount} className="mt-4 p-4 border border-[#D8D8D5] dark:border-[#333333] bg-[#F5F5F2] dark:bg-[#111111] space-y-3">
-                <p className="text-[11px] text-[#666666] dark:text-[#A8A8A8]">
-                  Using the secure server-side service role key, this will directly provision or update the password for <strong>peddishiva63@gmail.com</strong> in Supabase Auth.
-                </p>
-
-                {bootstrapMsg && (
-                  <div
-                    className={`p-2.5 text-xs font-mono ${
-                      bootstrapMsg.type === 'success'
-                        ? 'bg-emerald-50 border border-emerald-300 text-emerald-900 dark:bg-emerald-950/30 dark:border-emerald-900/60 dark:text-emerald-200'
-                        : 'bg-rose-50 border border-rose-300 text-rose-900 dark:bg-rose-950/30 dark:border-rose-900/60 dark:text-rose-200'
-                    }`}
-                  >
-                    {bootstrapMsg.text}
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-[10px] font-mono tracking-widest uppercase text-[#666666] dark:text-[#A8A8A8] mb-1">
-                    New Admin Password
-                  </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={bootstrapPassword}
-                    onChange={(e) => setBootstrapPassword(e.target.value)}
-                    placeholder="Enter at least 6 characters"
-                    className="w-full bg-white dark:bg-[#181818] border border-[#D8D8D5] dark:border-[#333333] px-3 py-2 text-xs text-[#111111] dark:text-[#F5F5F2] font-mono focus:outline-none"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={bootstrapLoading}
-                  className="bg-[#111111] text-[#F5F5F2] dark:bg-[#F5F5F2] dark:text-[#111111] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider hover:opacity-90 disabled:opacity-50 cursor-pointer flex items-center gap-2"
-                >
-                  {bootstrapLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>Save & Confirm Password</span>
-                </button>
-              </form>
-            )}
-          </div>
 
           <div className="mt-6 pt-5 border-t border-[#D8D8D5] dark:border-[#333333] text-[10px] font-mono text-[#888888] dark:text-[#777777] text-center">
             Row Level Security (RLS) Enforced · Supabase Auth

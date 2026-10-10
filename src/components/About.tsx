@@ -10,6 +10,20 @@ interface AboutProps {
 export const About: React.FC<AboutProps> = ({ about: propAbout }) => {
   const about = propAbout || portfolioData.about;
 
+  const educationItems = about.education?.items;
+  const hasItems = Array.isArray(educationItems) && educationItems.length > 0;
+  const primaryItem = hasItems
+    ? educationItems.find((e) => e.degree?.includes('B.Tech') || e.degree?.includes('Bachelor')) || educationItems[0]
+    : undefined;
+  const secondaryItems = hasItems
+    ? educationItems.filter((e) => e !== primaryItem)
+    : [];
+
+  const primaryDegree = primaryItem?.degree || about.education?.degree || portfolioData.about.education.degree;
+  const primaryInstitution = primaryItem?.institution || about.education?.institution || portfolioData.about.education.institution;
+  const primaryPeriod = primaryItem?.period || about.education?.period || portfolioData.about.education.period;
+  const primaryCgpa = primaryItem?.cgpa || about.education?.cgpa;
+
   return (
     <section
       id="about"
@@ -69,34 +83,64 @@ export const About: React.FC<AboutProps> = ({ about: propAbout }) => {
                   <GraduationCap className="w-4 h-4 text-[#111111] dark:text-[#F5F5F2]" />
                   EDUCATION
                 </span>
-                {about.education?.cgpa && (
+                {primaryCgpa && (
                   <span className="font-mono text-xs font-bold text-[#111111] dark:text-[#F5F5F2] border border-[#D8D8D5] dark:border-[#333333] px-2 py-0.5">
-                    CGPA: {about.education.cgpa}
+                    CGPA: {primaryCgpa}
                   </span>
                 )}
               </div>
               <h3 className="font-sans text-base font-bold text-[#111111] dark:text-[#F5F5F2]">
-                {about.education?.degree || portfolioData.about.education.degree}
+                {primaryDegree}
               </h3>
               <p className="font-sans text-sm text-[#666666] dark:text-[#A8A8A8] mt-1">
-                {about.education?.institution || portfolioData.about.education.institution}
+                {primaryInstitution}
               </p>
               <div className="mt-3 pt-3 border-t border-[#D8D8D5] dark:border-[#333333] flex items-center justify-between font-mono text-xs text-[#666666] dark:text-[#A8A8A8]">
-                <span>{about.education?.period || portfolioData.about.education.period}</span>
+                <span>{primaryPeriod}</span>
                 <span>UNDERGRADUATE</span>
               </div>
 
-              {/* Intermediate highlight */}
-              {about.education?.intermediate && (
-                <div className="mt-4 pt-3 border-t border-dashed border-[#D8D8D5] dark:border-[#333333]">
-                  <div className="flex items-center justify-between font-mono text-[11px] text-[#666666] dark:text-[#A8A8A8]">
-                    <span>{about.education.intermediate.degree || 'INTERMEDIATE (MPC)'}</span>
-                    <span className="font-bold text-[#111111] dark:text-[#F5F5F2]">{about.education.intermediate.score}</span>
+              {/* Dynamic Education History / Secondary Records */}
+              {hasItems ? (
+                secondaryItems.map((item, idx) => (
+                  <div
+                    key={item.id || `edu-secondary-${idx}`}
+                    className="mt-4 pt-3 border-t border-dashed border-[#D8D8D5] dark:border-[#333333]"
+                  >
+                    <div className="flex items-center justify-between font-mono text-[11px] text-[#666666] dark:text-[#A8A8A8]">
+                      <span>{item.degree || 'ACADEMIC RECORD'}</span>
+                      {item.score && (
+                        <span className="font-bold text-[#111111] dark:text-[#F5F5F2]">
+                          {item.score}
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-sans text-xs text-[#666666] dark:text-[#A8A8A8] mt-0.5">
+                      {item.institution}
+                      {item.period ? ` · ${item.period}` : ''}
+                    </div>
+                    {item.description && (
+                      <p className="font-sans text-[11px] text-[#777777] dark:text-[#999999] mt-1 italic">
+                        {item.description}
+                      </p>
+                    )}
                   </div>
-                  <div className="font-sans text-xs text-[#666666] dark:text-[#A8A8A8] mt-0.5">
-                    {about.education.intermediate.institution} · {about.education.intermediate.period}
+                ))
+              ) : (
+                /* Fallback to intermediate highlight if items array is absent */
+                about.education?.intermediate && (
+                  <div className="mt-4 pt-3 border-t border-dashed border-[#D8D8D5] dark:border-[#333333]">
+                    <div className="flex items-center justify-between font-mono text-[11px] text-[#666666] dark:text-[#A8A8A8]">
+                      <span>{about.education.intermediate.degree || 'INTERMEDIATE (MPC)'}</span>
+                      <span className="font-bold text-[#111111] dark:text-[#F5F5F2]">
+                        {about.education.intermediate.score}
+                      </span>
+                    </div>
+                    <div className="font-sans text-xs text-[#666666] dark:text-[#A8A8A8] mt-0.5">
+                      {about.education.intermediate.institution} · {about.education.intermediate.period}
+                    </div>
                   </div>
-                </div>
+                )
               )}
             </div>
 

@@ -23,6 +23,37 @@ export async function getPortfolioData(): Promise<PortfolioData> {
       return fallbackData;
     }
 
+    const timeoutPromise = new Promise<null>((resolve) =>
+      setTimeout(() => resolve(null), 3000)
+    );
+
+    const safeFetch = async (queryPromise: PromiseLike<any>) => {
+      try {
+        const res = await queryPromise;
+        return res;
+      } catch {
+        return null;
+      }
+    };
+
+    const queryPromise = Promise.all([
+      safeFetch(supabase.from('profiles').select('*').limit(1).maybeSingle()),
+      safeFetch(supabase.from('education').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+      safeFetch(supabase.from('skills').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+      safeFetch(supabase.from('projects').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+      safeFetch(supabase.from('experience').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+      safeFetch(supabase.from('leadership').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+      safeFetch(supabase.from('certifications').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+      safeFetch(supabase.from('achievements').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+      safeFetch(supabase.from('languages').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+      safeFetch(supabase.from('status_items').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+    ]);
+
+    const results = await Promise.race([queryPromise, timeoutPromise]);
+    if (!results) {
+      return fallbackData;
+    }
+
     const [
       profileRes,
       educationRes,
@@ -34,18 +65,7 @@ export async function getPortfolioData(): Promise<PortfolioData> {
       achievementsRes,
       languagesRes,
       statusRes,
-    ] = await Promise.all([
-      supabase.from('profiles').select('*').limit(1).maybeSingle() as any,
-      supabase.from('education').select('*').eq('is_published', true).order('display_order', { ascending: true }) as any,
-      supabase.from('skills').select('*').eq('is_published', true).order('display_order', { ascending: true }) as any,
-      supabase.from('projects').select('*').eq('is_published', true).order('display_order', { ascending: true }) as any,
-      supabase.from('experience').select('*').eq('is_published', true).order('display_order', { ascending: true }) as any,
-      supabase.from('leadership').select('*').eq('is_published', true).order('display_order', { ascending: true }) as any,
-      supabase.from('certifications').select('*').eq('is_published', true).order('display_order', { ascending: true }) as any,
-      supabase.from('achievements').select('*').eq('is_published', true).order('display_order', { ascending: true }) as any,
-      supabase.from('languages').select('*').eq('is_published', true).order('display_order', { ascending: true }) as any,
-      supabase.from('status_items').select('*').eq('is_published', true).order('display_order', { ascending: true }) as any,
-    ]);
+    ] = results;
 
     const result: PortfolioData = JSON.parse(JSON.stringify(fallbackData));
 
@@ -74,7 +94,26 @@ export async function getPortfolioData(): Promise<PortfolioData> {
 
     // 2. Education Mapping
     if (educationRes?.data && Array.isArray(educationRes.data) && educationRes.data.length > 0) {
-      result.about.education = normalizeEducation(educationRes.data);
+      const normalizedEdu = normalizeEducation(educationRes.data);
+      result.about.education = normalizedEdu;
+
+      // Synchronize primary education record to personal summary (Hero & Footer)
+      const primaryEdu =
+        normalizedEdu.items?.find((item) =>
+          item.degree?.includes('B.Tech') || item.degree?.includes('Bachelor')
+        ) || normalizedEdu.items?.[0];
+
+      if (primaryEdu) {
+        if (primaryEdu.cgpa && primaryEdu.cgpa.trim()) {
+          result.personal.cgpa = primaryEdu.cgpa.trim();
+        }
+        if (primaryEdu.degree && primaryEdu.degree.trim()) {
+          result.personal.degree = primaryEdu.degree.trim();
+        }
+        if (primaryEdu.institution && primaryEdu.institution.trim()) {
+          result.personal.college = primaryEdu.institution.trim();
+        }
+      }
     }
 
     // 3. Status Items Mapping

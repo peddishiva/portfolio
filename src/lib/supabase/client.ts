@@ -12,20 +12,24 @@ export function getSupabaseEnv() {
   return { url, key };
 }
 
+export function isSupabaseConfigured(): boolean {
+  const { url, key } = getSupabaseEnv();
+  return Boolean(
+    url &&
+    key &&
+    !url.includes('placeholder.supabase.co') &&
+    key !== 'placeholder-anon-key'
+  );
+}
+
 export function createClient(): any {
   if (cachedClient) return cachedClient;
 
-  const { url, key } = getSupabaseEnv();
-
-  if (!url || !key) {
-    // Return a fallback client when environment variables are not configured yet
-    cachedClient = createBrowserClient(
-      'https://placeholder.supabase.co',
-      'placeholder-anon-key'
-    );
-    return cachedClient;
+  if (!isSupabaseConfigured()) {
+    return null;
   }
 
+  const { url, key } = getSupabaseEnv();
   cachedClient = createBrowserClient(url, key);
   return cachedClient;
 }

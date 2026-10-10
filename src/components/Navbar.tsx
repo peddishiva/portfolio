@@ -142,6 +142,12 @@ export const Navbar: React.FC<NavbarProps> = ({ personal: propPersonal }) => {
           : 'bg-[#F5F5F2]/90 dark:bg-[#111111]/90 backdrop-blur-sm py-4 sm:py-5 border-b border-[#D8D8D5] dark:border-[#333333]'
       }`}
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[100] focus:px-4 focus:py-2 focus:bg-[#111111] focus:text-[#F5F5F2] dark:focus:bg-[#F5F5F2] dark:focus:text-[#111111] focus:font-mono focus:text-xs focus:font-bold focus:shadow-md focus:outline-none"
+      >
+        Skip to main content
+      </a>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
         {/* Left Side: Monogram & Identity Logo ONLY */}
         <div className="flex items-center">

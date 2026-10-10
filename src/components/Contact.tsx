@@ -16,6 +16,8 @@ export const Contact: React.FC<ContactProps> = ({ contact: propContact }) => {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [copied, setCopied] = useState(false);
+  const [draftReady, setDraftReady] = useState(false);
+  const [copiedDraft, setCopiedDraft] = useState(false);
 
   const handleCopyEmail = () => {
     navigator.clipboard.writeText(contact.email);
@@ -23,16 +25,30 @@ export const Contact: React.FC<ContactProps> = ({ contact: propContact }) => {
     setTimeout(() => setCopied(false), 2500);
   };
 
+  const handleCopyDraft = () => {
+    const fullDraft = `Subject: ${subject || `Inquiry from ${senderName || 'Portfolio Visitor'}`}\n\n${message}\n\n— Sent from Shiva Peddi's Portfolio Contact Form by ${senderName || 'Anonymous'}`;
+    navigator.clipboard.writeText(fullDraft);
+    setCopiedDraft(true);
+    setTimeout(() => setCopiedDraft(false), 2500);
+  };
+
   const handleSendEmail = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanName = senderName.trim();
+    const cleanSubject = subject.trim();
+    const cleanMessage = message.trim();
+
+    if (!cleanName || !cleanSubject || !cleanMessage) return;
+
     const mailtoSubject = encodeURIComponent(
-      subject || `Inquiry from ${senderName || 'Portfolio Visitor'}`
+      cleanSubject || `Inquiry from ${cleanName || 'Portfolio Visitor'}`
     );
-    const bodyContent = `${message}\n\n— Sent from Shiva Peddi's Portfolio Contact Form by ${
-      senderName || 'Anonymous'
+    const bodyContent = `${cleanMessage}\n\n— Sent from Shiva Peddi's Portfolio Contact Form by ${
+      cleanName || 'Anonymous'
     }`;
     const mailtoBody = encodeURIComponent(bodyContent);
 
+    setDraftReady(true);
     window.location.href = `mailto:${contact.email}?subject=${mailtoSubject}&body=${mailtoBody}`;
   };
 
@@ -153,16 +169,17 @@ export const Contact: React.FC<ContactProps> = ({ contact: propContact }) => {
                 TRANSMISSION COMPOSER
               </span>
               <span className="font-mono text-[10px] text-[#666666] dark:text-[#A8A8A8]">
-                DIRECT CLIENT DISPATCH
+                EMAIL CLIENT PREVIEW
               </span>
             </div>
 
             <form onSubmit={handleSendEmail} className="space-y-4">
               <div>
-                <label className="block font-mono text-xs uppercase tracking-wider text-[#666666] dark:text-[#A8A8A8] mb-1">
+                <label htmlFor="contact-sender-name" className="block font-mono text-xs uppercase tracking-wider text-[#666666] dark:text-[#A8A8A8] mb-1">
                   Your Name / Organization
                 </label>
                 <input
+                  id="contact-sender-name"
                   type="text"
                   value={senderName}
                   onChange={(e) => setSenderName(e.target.value)}
@@ -173,10 +190,11 @@ export const Contact: React.FC<ContactProps> = ({ contact: propContact }) => {
               </div>
 
               <div>
-                <label className="block font-mono text-xs uppercase tracking-wider text-[#666666] dark:text-[#A8A8A8] mb-1">
+                <label htmlFor="contact-subject" className="block font-mono text-xs uppercase tracking-wider text-[#666666] dark:text-[#A8A8A8] mb-1">
                   Subject / Topic
                 </label>
                 <input
+                  id="contact-subject"
                   type="text"
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
@@ -187,10 +205,11 @@ export const Contact: React.FC<ContactProps> = ({ contact: propContact }) => {
               </div>
 
               <div>
-                <label className="block font-mono text-xs uppercase tracking-wider text-[#666666] dark:text-[#A8A8A8] mb-1">
+                <label htmlFor="contact-message" className="block font-mono text-xs uppercase tracking-wider text-[#666666] dark:text-[#A8A8A8] mb-1">
                   Message Details
                 </label>
                 <textarea
+                  id="contact-message"
                   rows={4}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
@@ -206,12 +225,41 @@ export const Contact: React.FC<ContactProps> = ({ contact: propContact }) => {
                   className="w-full py-3 bg-[#111111] text-[#F5F5F2] hover:bg-black dark:bg-[#F5F5F2] dark:text-[#111111] dark:hover:bg-white font-mono text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>COMPOSE EMAIL & DISPATCH</span>
+                  <span>OPEN IN EMAIL CLIENT</span>
                 </button>
               </div>
 
+              {draftReady && (
+                <div className="p-3 bg-[#E8E8E5] dark:bg-[#202020] border border-[#D8D8D5] dark:border-[#333333] text-xs font-mono space-y-2">
+                  <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span className="font-semibold">Email draft launched in your default mail app!</span>
+                  </div>
+                  <p className="text-[11px] text-[#666666] dark:text-[#A8A8A8]">
+                    If your email client didn&apos;t open automatically, you can copy the full draft below to paste into Gmail, Outlook, or your preferred service:
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCopyDraft}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-[#181818] border border-[#D8D8D5] dark:border-[#333333] text-[11px] font-mono hover:bg-[#F5F5F2] dark:hover:bg-[#252525] transition-colors cursor-pointer"
+                  >
+                    {copiedDraft ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="text-emerald-600 dark:text-emerald-400 font-semibold">DRAFT COPIED ✓</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>COPY FULL MESSAGE DRAFT</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+
               <div className="font-mono text-[10px] text-[#666666] dark:text-[#A8A8A8] text-center pt-2">
-                * Launches your pre-configured email client with structured headers.
+                * Prepares a pre-filled draft in your device&apos;s default email application.
               </div>
             </form>
           </div>

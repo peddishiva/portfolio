@@ -8,6 +8,7 @@ import {
   AchievementItem,
   LanguageItem,
   StatusBlock,
+  EducationEntry,
 } from '../types';
 
 /**
@@ -343,16 +344,84 @@ export function normalizeStatusBlocks(statusRows: any[]): StatusBlock[] {
  */
 export function normalizeEducation(educationRows: any[]) {
   const current = { ...fallbackData.about.education };
+
+  const fallbackItems: EducationEntry[] = [
+    {
+      degree: fallbackData.about.education.degree,
+      institution: fallbackData.about.education.institution,
+      period: fallbackData.about.education.period,
+      cgpa: fallbackData.about.education.cgpa,
+      score: `CGPA: ${fallbackData.about.education.cgpa}`,
+      display_order: 1,
+      is_published: true,
+    },
+    {
+      degree: fallbackData.about.education.intermediate.degree,
+      institution: fallbackData.about.education.intermediate.institution,
+      period: fallbackData.about.education.intermediate.period,
+      score: fallbackData.about.education.intermediate.score,
+      percentage: fallbackData.about.education.intermediate.score,
+      display_order: 2,
+      is_published: true,
+    },
+  ];
+
   if (!Array.isArray(educationRows) || educationRows.length === 0) {
+    current.items = fallbackItems;
     return current;
   }
 
+  // Filter only published records (exclude explicitly unpublished rows)
+  const publishedRows = educationRows.filter(
+    (e) => e && e.is_published !== false
+  );
+
+  if (publishedRows.length === 0) {
+    current.items = fallbackItems;
+    return current;
+  }
+
+  // Sort by display_order ascending, with fallback to start_year or index
+  publishedRows.sort((a, b) => {
+    const orderA = a.display_order !== undefined && a.display_order !== null ? Number(a.display_order) : 999;
+    const orderB = b.display_order !== undefined && b.display_order !== null ? Number(b.display_order) : 999;
+    return orderA - orderB;
+  });
+
+  const normalizedItems: EducationEntry[] = publishedRows.map((e, idx) => {
+    const period =
+      e.start_year && e.end_year
+        ? `${e.start_year} – ${e.end_year}`
+        : e.start_year
+        ? `${e.start_year}`
+        : '';
+    const score = e.percentage || (e.cgpa ? `CGPA: ${e.cgpa}` : '') || '';
+    return {
+      id: e.id ? String(e.id) : `edu-${idx + 1}`,
+      degree: String(e.degree || '').trim(),
+      institution: String(e.institution || '').trim(),
+      location: e.location ? String(e.location).trim() : undefined,
+      period,
+      start_year: e.start_year ? Number(e.start_year) : undefined,
+      end_year: e.end_year ? Number(e.end_year) : undefined,
+      cgpa: e.cgpa ? String(e.cgpa).trim() : undefined,
+      percentage: e.percentage ? String(e.percentage).trim() : undefined,
+      score: score ? String(score).trim() : undefined,
+      description: e.description ? String(e.description).trim() : undefined,
+      display_order: e.display_order !== undefined && e.display_order !== null ? Number(e.display_order) : idx + 1,
+      is_published: e.is_published !== false,
+    };
+  });
+
+  current.items = normalizedItems;
+
+  // Backward compatibility: Populate primary btech and intermediate slots
   const btech =
-    educationRows.find((e) => e.degree?.includes('B.Tech') || e.degree?.includes('Bachelor')) ||
-    educationRows[0];
+    publishedRows.find((e) => e.degree?.includes('B.Tech') || e.degree?.includes('Bachelor')) ||
+    publishedRows[0];
   const intermediate =
-    educationRows.find((e) => e.degree?.includes('Intermediate') || e.institution?.includes('Kakatiya')) ||
-    educationRows[1];
+    publishedRows.find((e) => e.degree?.includes('Intermediate') || e.institution?.includes('Kakatiya')) ||
+    (publishedRows.length > 1 ? publishedRows.find((e) => e !== btech) : undefined);
 
   if (btech) {
     current.degree = String(btech.degree || current.degree);

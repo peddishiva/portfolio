@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { verifyAdminUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,17 +20,29 @@ const EXPECTED_TABLES = [
 
 export async function GET() {
   try {
+    const authResult = await verifyAdminUser();
+
+    if (!authResult.isAuthenticated) {
+      return NextResponse.json(
+        { error: 'Unauthorized: Authentication required.' },
+        { status: 401 }
+      );
+    }
+
+    if (!authResult.isAdmin) {
+      return NextResponse.json(
+        { error: 'Forbidden: Administrator privileges required.' },
+        { status: 403 }
+      );
+    }
+
     const supabase = await createClient();
 
     if (!supabase) {
-      return NextResponse.json({
-        configured: false,
-        allTablesReady: false,
-        readyTablesCount: 0,
-        totalTables: EXPECTED_TABLES.length,
-        tables: Object.fromEntries(EXPECTED_TABLES.map((t) => [t, false])),
-        migrationSql: '',
-      });
+      return NextResponse.json(
+        { error: 'Database service unavailable.' },
+        { status: 503 }
+      );
     }
 
     const tableStatuses: Record<string, boolean> = {};
@@ -59,14 +72,7 @@ export async function GET() {
   } catch (error) {
     console.error('Error in /api/admin/status:', error);
     return NextResponse.json(
-      {
-        configured: false,
-        allTablesReady: false,
-        readyTablesCount: 0,
-        totalTables: EXPECTED_TABLES.length,
-        tables: Object.fromEntries(EXPECTED_TABLES.map((t) => [t, false])),
-        migrationSql: '',
-      },
+      { error: 'Internal server error processing status request.' },
       { status: 500 }
     );
   }

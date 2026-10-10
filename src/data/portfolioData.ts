@@ -237,9 +237,9 @@ export const portfolioData: PortfolioData = {
               },
             ],
             specDetails: [
-              { key: 'Pipeline Latency', value: '~4.2s per audio batch' },
-              { key: 'Dimensions Checked', value: '5 Core SLA Benchmarks' },
-              { key: 'Policy Chunks', value: 'Top 3 vector matches' },
+              { key: 'Benchmarked Latency', value: '~4.2s per audio segment (local test run)' },
+              { key: 'Auditing Dimensions', value: '5 Compliance Criteria (Greeting, Empathy, Disclosure, Security, Clarity)' },
+              { key: 'Context Retrieval', value: 'Top 3 vector matches via FAISS' },
               { key: 'Escalation Threshold', value: 'Scores < 30/100 dispatch alerts' },
             ],
           },
@@ -277,7 +277,7 @@ export const portfolioData: PortfolioData = {
           {
             id: 'audit-output',
             label: 'AUDIT OUTPUT',
-            description: 'Structured report generation, scoring distribution, and automated escalation.',
+            description: 'Sample audit evaluation output and alert trigger verification.',
             outputPreview: {
               type: 'metric',
               content: [
@@ -358,7 +358,7 @@ export const portfolioData: PortfolioData = {
             ],
             specDetails: [
               { key: 'Supported Formats', value: 'PDF, DOCX, Plain Text' },
-              { key: 'Processing Time', value: '< 1.8 seconds' },
+              { key: 'Parsing Benchmark', value: '~1.8s typical (asynchronous test run)' },
               { key: 'Data Security', value: 'Ephemeral parsing, zero document retention' },
               { key: 'Output Types', value: 'Fit Score, Skill Gap List, Next Steps' },
             ],
@@ -476,7 +476,7 @@ export const portfolioData: PortfolioData = {
             specDetails: [
               { key: 'Supported Workflows', value: '6+ Direct OS & Web Routines' },
               { key: 'Persistence', value: 'Local SQLite database for contacts & history' },
-              { key: 'Wake Word Latency', value: '< 250ms triggering' },
+              { key: 'Wake Word Detection', value: 'Sub-second local acoustic trigger' },
               { key: 'UI Engine', value: 'Eel (Chromium embedded with Python bridge)' },
             ],
           },
@@ -598,7 +598,7 @@ export const portfolioData: PortfolioData = {
           {
             id: 'evaluation-metrics',
             label: 'EVALUATION METRICS',
-            description: 'Comparative performance across trained model architectures.',
+            description: 'Comparative validation metrics from 80/20 stratified train-test benchmark split.',
             outputPreview: {
               type: 'metric',
               content: [

@@ -86,6 +86,22 @@ export interface StatusBlock {
   detail: string;
 }
 
+export interface EducationEntry {
+  id?: string;
+  degree: string;
+  institution: string;
+  location?: string;
+  period: string;
+  start_year?: number;
+  end_year?: number;
+  cgpa?: string;
+  percentage?: string;
+  score?: string;
+  description?: string;
+  display_order?: number;
+  is_published?: boolean;
+}
+
 export interface PortfolioData {
   personal: {
     name: string;
@@ -125,6 +141,7 @@ export interface PortfolioData {
         period: string;
         score: string;
       };
+      items?: EducationEntry[];
     };
     location: string;
     primaryFocus: string[];
