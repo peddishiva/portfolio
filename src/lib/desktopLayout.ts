@@ -56,6 +56,13 @@ export interface DesktopItem {
   refId?: string;
 }
 
+export interface LaunchOriginRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 export interface DesktopWindowState {
   id: string;
   kind: DesktopWindowKind;
@@ -68,6 +75,7 @@ export interface DesktopWindowState {
   zIndex: number;
   maximized: boolean;
   minimized: boolean;
+  launchOrigin?: LaunchOriginRect;
 }
 
 export interface ViewportBounds {
@@ -296,6 +304,7 @@ export interface OpenWindowParams {
   kind: DesktopWindowKind;
   title: string;
   refId?: string;
+  launchOrigin?: LaunchOriginRect;
 }
 
 export function openWindowState(
@@ -315,6 +324,7 @@ export function openWindowState(
             minimized: false,
             refId: params.refId ?? w.refId,
             title: params.title,
+            launchOrigin: params.launchOrigin ?? w.launchOrigin,
           }
         : w
     );
@@ -340,6 +350,7 @@ export function openWindowState(
       zIndex: nextZ,
       maximized: false,
       minimized: false,
+      launchOrigin: params.launchOrigin,
     },
   ];
 }

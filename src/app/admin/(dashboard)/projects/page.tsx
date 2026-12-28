@@ -267,13 +267,13 @@ export default function AdminProjectsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D8D8D5] dark:border-[#333333] pb-6">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-[#666666] dark:text-[#A8A8A8] uppercase mb-1">
-            [ CONTENT // PROJECTS ]
+            [ DOCK // PROJECTS &amp; 2 DESKTOP PINS ]
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#111111] dark:text-[#F5F5F2]">
             Projects Directory
           </h1>
           <p className="text-xs text-[#666666] dark:text-[#A8A8A8] mt-1">
-            Create, modify, order, and toggle showcase engineering projects.
+            All published projects appear in the Dock Projects window. The first two entries also pin to the home screen.
           </p>
         </div>
 
@@ -322,6 +322,11 @@ export default function AdminProjectsPage() {
                   <span className="bg-[#EFEFEA] dark:bg-[#2A2A2A] px-2 py-0.5 font-bold">
                     #{String(proj.display_order).padStart(2, '0')}
                   </span>
+                  {(proj.id === 'proj-1' || proj.id === 'proj-2' || proj.display_order <= 2) && proj.is_published && (
+                    <span className="px-2 py-0.5 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                      DESKTOP PIN
+                    </span>
+                  )}
                   <span className="text-[#666666] dark:text-[#A8A8A8] uppercase">
                     {proj.category}
                   </span>

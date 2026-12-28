@@ -44,7 +44,14 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
 
   const [dragging, setDragging] = useState(false);
   const [animating, setAnimating] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [skipFadeIn, setSkipFadeIn] = useState(false);
+  const hasLaunchedRef = useRef(false);
+  const launchAnimRef = useRef<Animation | null>(null);
+  const closeAnimRef = useRef<Animation | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const dragRafRef = useRef<number | null>(null);
+  const dragDeltaRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
 
   // Detect un-minimize synchronously during render so the raw window never flashes for 1 frame
   const justRestored = prevMinimizedRef.current && !win.minimized;
@@ -53,8 +60,78 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
     return () => {
       cancelGenieRef.current?.();
       cancelGenieRef.current = null;
+      launchAnimRef.current?.cancel();
+      closeAnimRef.current?.cancel();
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      if (dragRafRef.current !== null) {
+        cancelAnimationFrame(dragRafRef.current);
+      }
     };
   }, []);
+
+  // Authentic macOS spring launch directly from clicked icon or dock tile (runs once on initial open)
+  useLayoutEffect(() => {
+    if (hasLaunchedRef.current || win.minimized || justRestored) return;
+    hasLaunchedRef.current = true;
+    const el = windowRef.current;
+    if (!el || typeof el.animate !== 'function') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    setSkipFadeIn(true);
+    const origin = win.launchOrigin;
+    const rect = el.getBoundingClientRect();
+
+    let fromTransform = 'translate3d(0, 14px, 0) scale(0.92)';
+    if (origin && rect.width > 0 && rect.height > 0) {
+      const originCX = origin.left + origin.width / 2;
+      const originCY = origin.top + origin.height / 2;
+      const winCX = rect.left + rect.width / 2;
+      const winCY = rect.top + rect.height / 2;
+      const dx = originCX - winCX;
+      const dy = originCY - winCY;
+      const scaleStart = Math.max(
+        0.14,
+        Math.min(0.32, Math.max(origin.width / rect.width, origin.height / rect.height) * 1.15)
+      );
+      fromTransform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scaleStart.toFixed(3)})`;
+    }
+
+    el.style.willChange = 'transform, opacity';
+    const anim = el.animate(
+      [
+        {
+          transform: fromTransform,
+          opacity: origin ? 0.35 : 0,
+          offset: 0,
+        },
+        {
+          transform: 'translate3d(0, 0, 0) scale(1.012)',
+          opacity: 1,
+          offset: 0.72,
+        },
+        {
+          transform: 'translate3d(0, 0, 0) scale(1)',
+          opacity: 1,
+          offset: 1,
+        },
+      ],
+      {
+        duration: origin ? 320 : 250,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      }
+    );
+    launchAnimRef.current = anim;
+    anim.onfinish = () => {
+      el.style.willChange = '';
+      if (launchAnimRef.current === anim) launchAnimRef.current = null;
+    };
+    anim.oncancel = () => {
+      el.style.willChange = '';
+    };
+  }, [win.minimized, win.launchOrigin, justRestored]);
 
   // Run reverse curved Genie animation synchronously before paint when restoring from the dock
   useLayoutEffect(() => {
@@ -118,11 +195,55 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
     });
   }, [animating, onMinimize, win.id, win.kind]);
 
+  const handleCloseClick = useCallback(() => {
+    if (closing || animating) return;
+    const el = windowRef.current;
+    if (
+      !el ||
+      typeof el.animate !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      onClose(win.id);
+      return;
+    }
+
+    setClosing(true);
+    launchAnimRef.current?.cancel();
+    el.style.willChange = 'transform, opacity';
+    const anim = el.animate(
+      [
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+        { transform: 'translate3d(0, 8px, 0) scale(0.93)', opacity: 0 },
+      ],
+      {
+        duration: 165,
+        easing: 'cubic-bezier(0.4, 0, 1, 1)',
+        fill: 'forwards',
+      }
+    );
+    closeAnimRef.current = anim;
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      closeAnimRef.current = null;
+      onClose(win.id);
+    };
+    anim.onfinish = finish;
+    closeTimerRef.current = window.setTimeout(finish, 230);
+  }, [animating, closing, onClose, win.id]);
+
   const handleTitlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (isMobile || win.maximized || e.button !== 0 || animating) return;
+    if (isMobile || win.maximized || e.button !== 0 || animating || closing) return;
     if ((e.target as HTMLElement).closest('button')) return;
+    launchAnimRef.current?.cancel();
     onFocus(win.id);
     e.currentTarget.setPointerCapture(e.pointerId);
+    dragDeltaRef.current = { dx: 0, dy: 0 };
     dragRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -130,17 +251,28 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       originX: win.x,
       originY: win.y,
     };
+    if (windowRef.current) {
+      windowRef.current.style.willChange = 'transform';
+    }
     setDragging(true);
   };
 
   const handleTitlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const state = dragRef.current;
     if (!state || state.pointerId !== e.pointerId) return;
-    onMove(
-      win.id,
-      state.originX + (e.clientX - state.startX),
-      state.originY + (e.clientY - state.startY)
-    );
+    dragDeltaRef.current = {
+      dx: e.clientX - state.startX,
+      dy: e.clientY - state.startY,
+    };
+    if (dragRafRef.current === null) {
+      dragRafRef.current = requestAnimationFrame(() => {
+        dragRafRef.current = null;
+        const el = windowRef.current;
+        if (!el) return;
+        const { dx, dy } = dragDeltaRef.current;
+        el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      });
+    }
   };
 
   const handleTitlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -151,8 +283,22 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
     } catch {
       // ignore release failure
     }
+    if (dragRafRef.current !== null) {
+      cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
+    const finalDx = e.clientX - state.startX;
+    const finalDy = e.clientY - state.startY;
     dragRef.current = null;
+    dragDeltaRef.current = { dx: 0, dy: 0 };
+    if (windowRef.current) {
+      windowRef.current.style.transform = '';
+      windowRef.current.style.willChange = '';
+    }
     setDragging(false);
+    if (finalDx !== 0 || finalDy !== 0) {
+      onMove(win.id, state.originX + finalDx, state.originY + finalDy);
+    }
   };
 
   const hideLiveWindow = animating || justRestored;
@@ -195,13 +341,17 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         if (!hideLiveWindow && !win.minimized) onFocus(win.id);
       }}
       style={desktopStyle}
-      className={`${skipFadeIn || hideLiveWindow ? '' : 'animate-fadeIn'} flex flex-col overflow-hidden bg-white/95 backdrop-blur-2xl border border-black/10 transition-shadow duration-150 ${
+      className={`${skipFadeIn || hideLiveWindow ? '' : 'animate-fadeIn'} flex flex-col overflow-hidden bg-white/95 backdrop-blur-2xl backdrop-saturate-[1.5] border border-black/10 ${
+        dragging || hideLiveWindow
+          ? 'transition-none'
+          : 'transition-[left,top,width,height,box-shadow,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+      } ${
         isMobile
           ? 'fixed inset-x-2 top-6 bottom-[82px] rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.28)]'
           : `fixed rounded-xl ${
               isTop
-                ? 'shadow-[0_30px_76px_rgba(0,0,0,0.24)] ring-1 ring-black/5'
-                : 'shadow-[0_14px_36px_rgba(0,0,0,0.14)] opacity-[0.98]'
+                ? 'shadow-[0_30px_80px_rgba(0,0,0,0.24),0_2px_8px_rgba(0,0,0,0.08)] ring-1 ring-black/6'
+                : 'shadow-[0_14px_36px_rgba(0,0,0,0.14)] opacity-[0.97]'
             }`
       }`}
     >
@@ -222,9 +372,9 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         <div className="flex items-center gap-2 group/lights">
           <button
             type="button"
-            onClick={() => onClose(win.id)}
+            onClick={handleCloseClick}
             aria-label={`Close ${win.title}`}
-            className="w-3.5 h-3.5 rounded-full bg-[#FF5F57] hover:bg-[#E0443E] border border-black/12 flex items-center justify-center transition-colors"
+            className="w-3.5 h-3.5 rounded-full bg-[#FF5F57] hover:bg-[#E0443E] active:scale-90 active:brightness-90 border border-black/12 flex items-center justify-center transition-[background-color,transform,filter] duration-100"
           >
             <X
               className="w-2 h-2 text-[#4C0002] opacity-0 group-hover/lights:opacity-100 transition-opacity"
@@ -235,7 +385,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
             type="button"
             onClick={handleMinimizeClick}
             aria-label={`Minimize ${win.title}`}
-            className="w-3.5 h-3.5 rounded-full bg-[#FEBC2E] hover:bg-[#E0A11B] border border-black/12 flex items-center justify-center transition-colors"
+            className="w-3.5 h-3.5 rounded-full bg-[#FEBC2E] hover:bg-[#E0A11B] active:scale-90 active:brightness-90 border border-black/12 flex items-center justify-center transition-[background-color,transform,filter] duration-100"
           >
             <Minus
               className="w-2.5 h-2.5 text-[#7A4B00] opacity-0 group-hover/lights:opacity-100 transition-opacity"
@@ -247,7 +397,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
               type="button"
               onClick={() => onToggleMaximize(win.id)}
               aria-label={win.maximized ? `Restore ${win.title}` : `Maximize ${win.title}`}
-              className="w-3.5 h-3.5 rounded-full bg-[#28C840] hover:bg-[#1AAB29] border border-black/12 flex items-center justify-center transition-colors"
+              className="w-3.5 h-3.5 rounded-full bg-[#28C840] hover:bg-[#1AAB29] active:scale-90 active:brightness-90 border border-black/12 flex items-center justify-center transition-[background-color,transform,filter] duration-100"
             >
               {win.maximized ? (
                 <Minimize2
@@ -272,9 +422,9 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
           {isMobile && (
             <button
               type="button"
-              onClick={() => onClose(win.id)}
+              onClick={handleCloseClick}
               aria-label={`Dismiss ${win.title}`}
-              className="p-1 text-zinc-600"
+              className="p-1 text-zinc-600 active:scale-90 transition-transform"
             >
               <X className="w-4 h-4" />
             </button>

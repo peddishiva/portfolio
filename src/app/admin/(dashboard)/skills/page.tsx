@@ -161,13 +161,13 @@ export default function AdminSkillsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D8D8D5] dark:border-[#333333] pb-6">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-[#666666] dark:text-[#A8A8A8] uppercase mb-1">
-            [ CONTENT // SKILLS & TOOLKIT ]
+            [ DOCK // Py · Nl · Fs · n8n &amp; TECH STACK ]
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#111111] dark:text-[#F5F5F2]">
-            Skills & Technologies
+            Tech Stack &amp; Skills
           </h1>
           <p className="text-xs text-[#666666] dark:text-[#A8A8A8] mt-1">
-            Configure competencies displayed in the AI, Cloud, Systems, Code & Automation matrix.
+            Categories 01–04 power the Dock shortcut icons (Py, Nl, Fs, n8n), the TECH STACK icon badge, and the Tech Stack window.
           </p>
         </div>
 

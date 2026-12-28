@@ -123,13 +123,13 @@ export default function AdminStatusPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D8D8D5] dark:border-[#333333] pb-6">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-[#666666] dark:text-[#A8A8A8] uppercase mb-1">
-            [ CONTENT // STATUS STRIP ]
+            [ ARCHIVE // LEGACY STATUS STRIP ]
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#111111] dark:text-[#F5F5F2]">
-            Hero Status Blocks
+            Status Items (Legacy)
           </h1>
           <p className="text-xs text-[#666666] dark:text-[#A8A8A8] mt-1">
-            Configure key metric values and indicators shown beneath the main introduction.
+            These records powered the old scrolling hero strip and stay synced in Supabase, but are intentionally hidden on the minimal macOS desktop canvas.
           </p>
         </div>
 

@@ -143,13 +143,13 @@ export default function AdminEducationPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D8D8D5] dark:border-[#333333] pb-6">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-[#666666] dark:text-[#A8A8A8] uppercase mb-1">
-            [ CONTENT // EDUCATION ]
+            [ ICON // B.TECH AI-ML &amp; EDUCATION WINDOW ]
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#111111] dark:text-[#F5F5F2]">
             Academic History
           </h1>
           <p className="text-xs text-[#666666] dark:text-[#A8A8A8] mt-1">
-            Manage degrees, colleges, scores (CGPA / percentages), and academic timelines.
+            Updates the Education window and automatically syncs your primary degree and CGPA into the About Me window.
           </p>
         </div>
 

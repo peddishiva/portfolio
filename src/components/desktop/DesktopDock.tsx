@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
   Award,
   Briefcase,
@@ -8,14 +8,23 @@ import {
   RotateCcw,
   User,
 } from 'lucide-react';
-import type { DesktopWindowKind, DesktopWindowState } from '@/lib/desktopLayout';
+import type {
+  DesktopWindowKind,
+  DesktopWindowState,
+  LaunchOriginRect,
+} from '@/lib/desktopLayout';
 
 interface DesktopDockProps {
   openKinds: Set<DesktopWindowKind>;
   minimizedWindows: DesktopWindowState[];
   githubUrl: string;
   linkedinUrl: string;
-  onOpenWindow: (kind: DesktopWindowKind, title: string, refId?: string) => void;
+  onOpenWindow: (
+    kind: DesktopWindowKind,
+    title: string,
+    refId?: string,
+    originRect?: LaunchOriginRect
+  ) => void;
   onRestoreWindow: (id: string) => void;
   onResetIcons: () => void;
 }
@@ -23,7 +32,8 @@ interface DesktopDockProps {
 interface DockButtonProps {
   label: string;
   active?: boolean;
-  onClick?: () => void;
+  onClick?: (originRect?: LaunchOriginRect) => void;
+  bounceOnClick?: boolean;
   href?: string;
   external?: boolean;
   className?: string;
@@ -165,6 +175,7 @@ const DockItem: React.FC<DockButtonProps> = ({
   label,
   active,
   onClick,
+  bounceOnClick = false,
   href,
   external,
   className = '',
@@ -174,10 +185,13 @@ const DockItem: React.FC<DockButtonProps> = ({
   dataMinimizeTarget,
   children,
 }) => {
-  const sharedClass = `group relative flex items-center justify-center shrink-0 w-10 h-10 sm:w-[42px] sm:h-[42px] rounded-[10px] transition-transform duration-150 ease-out hover:-translate-y-2 hover:scale-[1.16] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.28)] ${className}`;
+  const magRef = useRef<HTMLDivElement | null>(null);
+  const bounceRef = useRef<HTMLButtonElement | null>(null);
+
+  const sharedClass = `group relative flex items-center justify-center shrink-0 w-10 h-10 sm:w-[42px] sm:h-[42px] rounded-[10px] origin-bottom transition-[box-shadow,filter] duration-150 ease-out active:scale-95 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] will-change-transform ${className}`;
 
   const tooltip = (
-    <span className="pointer-events-none hidden sm:block absolute -top-9 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-[5px] bg-[#18181B]/90 text-white font-sans text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 shadow-sm">
+    <span className="pointer-events-none hidden sm:block absolute -top-9 left-1/2 -translate-x-1/2 translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0 px-2.5 py-[3px] rounded-[6px] bg-[#1D1D1F]/88 backdrop-blur-md text-white font-sans text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-[0_4px_12px_rgba(0,0,0,0.22)]">
       {label}
     </span>
   );
@@ -191,19 +205,30 @@ const DockItem: React.FC<DockButtonProps> = ({
 
   const wrapperClass = hideOnMobile ? 'hidden sm:flex relative' : 'flex relative';
 
+  const triggerBounce = () => {
+    const el = bounceRef.current;
+    if (!el || !bounceOnClick) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.classList.remove('mac-dock-bounce');
+    void el.offsetWidth;
+    el.classList.add('mac-dock-bounce');
+  };
+
   if (href && external) {
     return (
       <div className={wrapperClass}>
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={label}
-          className={sharedClass}
-        >
-          {tooltip}
-          {children}
-        </a>
+        <div ref={magRef} data-dock-mag="true" className="origin-bottom will-change-transform">
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={label}
+            className={sharedClass}
+          >
+            {tooltip}
+            {children}
+          </a>
+        </div>
         {indicator}
       </div>
     );
@@ -216,10 +241,25 @@ const DockItem: React.FC<DockButtonProps> = ({
       data-dock-window={dataDockWindow}
       data-dock-minimize-target={dataMinimizeTarget ? 'true' : undefined}
     >
-      <button type="button" onClick={onClick} aria-label={label} className={sharedClass}>
-        {tooltip}
-        {children}
-      </button>
+      <div ref={magRef} data-dock-mag="true" className="origin-bottom will-change-transform">
+        <button
+          ref={bounceRef}
+          type="button"
+          onAnimationEnd={(e) => {
+            e.currentTarget.classList.remove('mac-dock-bounce');
+          }}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            triggerBounce();
+            onClick?.({ left: r.left, top: r.top, width: r.width, height: r.height });
+          }}
+          aria-label={label}
+          className={sharedClass}
+        >
+          {tooltip}
+          {children}
+        </button>
+      </div>
       {indicator}
     </div>
   );
@@ -243,21 +283,95 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
   onRestoreWindow,
   onResetIcons,
 }) => {
+  const navRef = useRef<HTMLElement | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const pointerXRef = useRef<number | null>(null);
+
+  const applyMagnification = useCallback(() => {
+    rafRef.current = null;
+    const nav = navRef.current;
+    if (!nav) return;
+
+    const nodes = Array.from(nav.querySelectorAll<HTMLElement>('[data-dock-mag="true"]'));
+    const pointerX = pointerXRef.current;
+
+    if (pointerX === null) {
+      for (const el of nodes) {
+        el.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+        el.style.transform = '';
+      }
+      return;
+    }
+
+    const radius = 128; // Authentic macOS neighbor influence radius (px)
+    const maxScale = 1.44;
+    const maxLift = 13;
+
+    for (const el of nodes) {
+      const rect = el.getBoundingClientRect();
+      // Use horizontal center of un-transformed parent slot for rock-steady wave
+      const slot = el.parentElement;
+      const slotRect = slot ? slot.getBoundingClientRect() : rect;
+      const center = slotRect.left + slotRect.width / 2;
+      const dist = Math.abs(pointerX - center);
+
+      if (dist < radius) {
+        const t = dist / radius;
+        const influence = (Math.cos(t * Math.PI) + 1) * 0.5;
+        const scale = 1 + (maxScale - 1) * influence;
+        const lift = maxLift * influence;
+        el.style.transition = 'transform 55ms ease-out';
+        el.style.transform = `translate3d(0, ${-lift.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+      } else {
+        el.style.transition = 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1)';
+        el.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+    };
+  }, []);
+
+  const handleDockPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    pointerXRef.current = e.clientX;
+    if (rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(applyMagnification);
+    }
+  };
+
+  const handleDockPointerLeave = () => {
+    pointerXRef.current = null;
+    if (rafRef.current === null) {
+      rafRef.current = requestAnimationFrame(applyMagnification);
+    }
+  };
+
   return (
     <nav
+      ref={navRef}
       aria-label="Portfolio Dock"
+      onPointerMove={handleDockPointerMove}
+      onPointerLeave={handleDockPointerLeave}
       style={{
         boxShadow:
-          '0 12px 34px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.72), inset 0 -1px 0 rgba(0, 0, 0, 0.06)',
+          '0 16px 40px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(0, 0, 0, 0.07)',
       }}
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-16px)] px-2.5 sm:px-3 py-[9px] rounded-[18px] bg-white/50 backdrop-blur-2xl border border-white/55 flex items-center gap-[6px] sm:gap-[8px]"
+      className="mac-dock-arrive fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-16px)] px-2.5 sm:px-3.5 py-[9px] rounded-[20px] bg-white/52 backdrop-blur-2xl backdrop-saturate-[1.85] border border-white/65 flex items-center gap-[6px] sm:gap-[9px]"
     >
       {/* Core Stack App Squircles (Adobe CC-inspired dark glossy dock icons) */}
       <DockItem
         label="Python & AI Core"
         hideOnMobile
+        bounceOnClick={!openKinds.has('toolkit')}
         dataDockKind="toolkit"
-        onClick={() => onOpenWindow('toolkit', 'TECH STACK', 'cat-1')}
+        onClick={(rect) => onOpenWindow('toolkit', 'TECH STACK', 'cat-1', rect)}
         className="bg-gradient-to-b from-[#061844] to-[#020B24] border border-[#1E3A8A] text-[#38BDF8] font-sans font-extrabold text-[15px] tracking-tight"
       >
         Py
@@ -265,7 +379,8 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       <DockItem
         label="NLP & Applied AI"
         hideOnMobile
-        onClick={() => onOpenWindow('toolkit', 'TECH STACK', 'cat-2')}
+        bounceOnClick={!openKinds.has('toolkit')}
+        onClick={(rect) => onOpenWindow('toolkit', 'TECH STACK', 'cat-2', rect)}
         className="bg-gradient-to-b from-[#210A46] to-[#110426] border border-[#5B21B6] text-[#C084FC] font-sans font-extrabold text-[15px] tracking-tight"
       >
         Nl
@@ -273,7 +388,8 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       <DockItem
         label="Full-Stack & APIs"
         hideOnMobile
-        onClick={() => onOpenWindow('toolkit', 'TECH STACK', 'cat-3')}
+        bounceOnClick={!openKinds.has('toolkit')}
+        onClick={(rect) => onOpenWindow('toolkit', 'TECH STACK', 'cat-3', rect)}
         className="bg-gradient-to-b from-[#052E2B] to-[#021917] border border-[#0F766E] text-[#2DD4BF] font-sans font-extrabold text-[15px] tracking-tight"
       >
         Fs
@@ -281,7 +397,8 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       <DockItem
         label="Automation & n8n"
         hideOnMobile
-        onClick={() => onOpenWindow('toolkit', 'TECH STACK', 'cat-4')}
+        bounceOnClick={!openKinds.has('toolkit')}
+        onClick={(rect) => onOpenWindow('toolkit', 'TECH STACK', 'cat-4', rect)}
         className="overflow-hidden bg-[#180A11] border border-[#EA4B71]/40"
       >
         <MacN8nIcon />
@@ -292,36 +409,40 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       {/* macOS App Style Portfolio Icons */}
       <DockItem
         label="Projects"
+        bounceOnClick={!openKinds.has('projects-index')}
         dataDockKind="projects-index"
         active={openKinds.has('projects-index') || openKinds.has('project')}
-        onClick={() => onOpenWindow('projects-index', 'PROJECTS')}
+        onClick={(rect) => onOpenWindow('projects-index', 'PROJECTS', undefined, rect)}
         className="bg-gradient-to-b from-[#5AC8FA] to-[#007AFF] text-white"
       >
         <FolderOpen className="w-[21px] h-[21px]" strokeWidth={2} />
       </DockItem>
       <DockItem
         label="About Me"
+        bounceOnClick={!openKinds.has('about')}
         dataDockKind="about"
         active={openKinds.has('about')}
-        onClick={() => onOpenWindow('about', 'ABOUT ME')}
+        onClick={(rect) => onOpenWindow('about', 'ABOUT ME', undefined, rect)}
         className="bg-gradient-to-b from-[#FFE680] via-[#F7CE46] to-[#E5B822] text-[#1C1917]"
       >
         <User className="w-[21px] h-[21px]" strokeWidth={2.1} />
       </DockItem>
       <DockItem
         label="Experience"
+        bounceOnClick={!openKinds.has('experience')}
         dataDockKind="experience"
         active={openKinds.has('experience')}
-        onClick={() => onOpenWindow('experience', 'EXPERIENCE')}
+        onClick={(rect) => onOpenWindow('experience', 'EXPERIENCE', undefined, rect)}
         className="bg-gradient-to-b from-[#4ADE80] to-[#16A34A] text-white"
       >
         <Briefcase className="w-[20px] h-[20px]" strokeWidth={2} />
       </DockItem>
       <DockItem
         label="Credentials"
+        bounceOnClick={!openKinds.has('credentials')}
         dataDockKind="credentials"
         active={openKinds.has('credentials')}
-        onClick={() => onOpenWindow('credentials', 'CREDENTIALS & RECOGNITION')}
+        onClick={(rect) => onOpenWindow('credentials', 'CREDENTIALS & RECOGNITION', undefined, rect)}
         className="bg-gradient-to-b from-[#FBBF24] to-[#C2410C] text-white"
       >
         <Award className="w-[20px] h-[20px]" strokeWidth={2} />
@@ -344,9 +465,10 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       </DockItem>
       <DockItem
         label="Mail Me"
+        bounceOnClick={!openKinds.has('contact')}
         dataDockKind="contact"
         active={openKinds.has('contact')}
-        onClick={() => onOpenWindow('contact', 'GET IN TOUCH')}
+        onClick={(rect) => onOpenWindow('contact', 'GET IN TOUCH', undefined, rect)}
         className="overflow-hidden bg-[#1E88F6]"
       >
         <MacMailIcon />

@@ -1,4 +1,5 @@
 import { createBrowserClient } from '@supabase/ssr';
+import { getSupabaseConfigStatus, isValidSupabaseConfig } from './config';
 
 let cachedClient: any = null;
 
@@ -12,14 +13,14 @@ export function getSupabaseEnv() {
   return { url, key };
 }
 
+export function getSupabaseBrowserStatus() {
+  const { url, key } = getSupabaseEnv();
+  return getSupabaseConfigStatus(url, key);
+}
+
 export function isSupabaseConfigured(): boolean {
   const { url, key } = getSupabaseEnv();
-  return Boolean(
-    url &&
-    key &&
-    !url.includes('placeholder.supabase.co') &&
-    key !== 'placeholder-anon-key'
-  );
+  return isValidSupabaseConfig(url, key);
 }
 
 export function createClient(): any {

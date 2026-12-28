@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PortfolioData, ProjectItem } from '@/types';
 import {
   buildDefaultPositions,
@@ -18,6 +18,7 @@ import {
   type DesktopPosition,
   type DesktopWindowKind,
   type DesktopWindowState,
+  type LaunchOriginRect,
 } from '@/lib/desktopLayout';
 import { DesktopDock } from './DesktopDock';
 import { DesktopIcon } from './DesktopIcon';
@@ -37,7 +38,11 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   const [viewport, setViewport] = useState({ width: 1440, height: 900 });
   const [isMobile, setIsMobile] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+
+  const backdropRef = useRef<HTMLDivElement | null>(null);
+  const parallaxTargetRef = useRef({ x: 0, y: 0 });
+  const parallaxCurrentRef = useRef({ x: 0, y: 0 });
+  const parallaxRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     setPositions(defaultPositions);
@@ -76,17 +81,26 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   }, []);
 
   const handleOpenWindow = useCallback(
-    (kind: DesktopWindowKind, title: string, refId?: string) => {
+    (
+      kind: DesktopWindowKind,
+      title: string,
+      refId?: string,
+      originRect?: LaunchOriginRect
+    ) => {
       const windowId = kind === 'project' && refId ? `project-${refId}` : `${kind}`;
       setWindows((prev) =>
-        openWindowState(prev, { id: windowId, kind, title, refId }, viewport)
+        openWindowState(
+          prev,
+          { id: windowId, kind, title, refId, launchOrigin: originRect },
+          viewport
+        )
       );
     },
     [viewport]
   );
 
   const handleOpenIcon = useCallback(
-    (item: DesktopItem) => {
+    (item: DesktopItem, originRect?: LaunchOriginRect) => {
       const windowTitle =
         item.kind === 'project'
           ? data.projects.items.find((p) => p.id === item.refId)?.title ?? item.label
@@ -105,7 +119,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
           : item.kind === 'languages'
           ? 'LANGUAGES'
           : 'GET IN TOUCH';
-      handleOpenWindow(item.kind, windowTitle, item.refId);
+      handleOpenWindow(item.kind, windowTitle, item.refId, originRect);
     },
     [data.projects.items, handleOpenWindow]
   );
@@ -126,14 +140,47 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
     setPositions(defaultPositions);
   }, [defaultPositions]);
 
+  // Smooth inertial portrait parallax on the compositor thread (zero React re-renders per pixel)
+  const stepParallax = useCallback(() => {
+    const el = backdropRef.current;
+    if (!el) {
+      parallaxRafRef.current = null;
+      return;
+    }
+    const target = parallaxTargetRef.current;
+    const curr = parallaxCurrentRef.current;
+    curr.x += (target.x - curr.x) * 0.1;
+    curr.y += (target.y - curr.y) * 0.1;
+
+    el.style.transform = `translate3d(${curr.x.toFixed(2)}px, ${curr.y.toFixed(2)}px, 0) scale(1.22) translateY(2%)`;
+
+    if (Math.abs(target.x - curr.x) > 0.04 || Math.abs(target.y - curr.y) > 0.04) {
+      parallaxRafRef.current = requestAnimationFrame(stepParallax);
+    } else {
+      parallaxRafRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (parallaxRafRef.current !== null) {
+        cancelAnimationFrame(parallaxRafRef.current);
+      }
+    };
+  }, []);
+
   const handlePointerMoveStage = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (isMobile || reducedMotion) return;
-      const nx = (e.clientX / (viewport.width || 1440) - 0.5) * -10;
-      const ny = (e.clientY / (viewport.height || 900) - 0.5) * -8;
-      setParallax({ x: nx, y: ny });
+      parallaxTargetRef.current = {
+        x: (e.clientX / (viewport.width || 1440) - 0.5) * -10,
+        y: (e.clientY / (viewport.height || 900) - 0.5) * -8,
+      };
+      if (parallaxRafRef.current === null) {
+        parallaxRafRef.current = requestAnimationFrame(stepParallax);
+      }
     },
-    [isMobile, reducedMotion, viewport.height, viewport.width]
+    [isMobile, reducedMotion, stepParallax, viewport.height, viewport.width]
   );
 
   const openKinds = useMemo(
@@ -172,11 +219,12 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
         className="pointer-events-none fixed inset-0 overflow-hidden bg-[#FFFFFF]"
       >
         <div
-          className="absolute inset-0 transition-transform duration-300 ease-out will-change-transform flex items-center justify-center"
+          ref={backdropRef}
+          className="absolute inset-0 will-change-transform flex items-center justify-center"
           style={{
             transform:
               !isMobile && !reducedMotion
-                ? `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.22) translateY(2%)`
+                ? 'translate3d(0px, 0px, 0) scale(1.22) translateY(2%)'
                 : 'scale(1.14)',
           }}
         >
@@ -193,7 +241,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
       <main id="main-content" className="relative z-[10] w-full md:h-full">
         {/* Desktop free-form draggable Finder icon cluster */}
         <div className="hidden md:block relative w-full h-full">
-          {items.map((item) => (
+          {items.map((item, idx) => (
             <DesktopIcon
               key={item.id}
               item={item}
@@ -203,6 +251,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
               )}
               mode="desktop"
               href={item.kind === 'contact' ? outlookUrl : undefined}
+              entranceDelayMs={idx * 22}
               onOpen={handleOpenIcon}
               onMove={handleMoveIcon}
             />
@@ -221,7 +270,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
           </div>
 
           <div className="grid grid-cols-3 gap-x-2 gap-y-5 w-full max-w-[356px] place-items-start justify-items-center">
-            {items.map((item) => (
+            {items.map((item, idx) => (
               <DesktopIcon
                 key={item.id}
                 item={item}
@@ -229,6 +278,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
                 active={windows.some((w) => w.kind === item.kind)}
                 mode="mobile"
                 href={item.kind === 'contact' ? outlookUrl : undefined}
+                entranceDelayMs={idx * 20}
                 onOpen={handleOpenIcon}
                 onMove={handleMoveIcon}
               />

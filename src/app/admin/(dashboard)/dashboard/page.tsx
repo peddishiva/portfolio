@@ -133,15 +133,15 @@ export default function DashboardOverviewPage() {
   };
 
   const SECTIONS = [
-    { title: 'Projects', count: counts.projects, href: '/admin/projects', icon: FolderGit2, desc: 'Portfolio projects, architectures, and facts' },
-    { title: 'Skills & Toolkit', count: counts.skills, href: '/admin/skills', icon: Wrench, desc: 'Categorized technologies and primary highlights' },
-    { title: 'Experience', count: counts.experience, href: '/admin/experience', icon: Briefcase, desc: 'Internships and engineering roles' },
-    { title: 'Education', count: counts.education, href: '/admin/education', icon: GraduationCap, desc: 'B.Tech & Intermediate academic history' },
-    { title: 'Leadership', count: counts.leadership, href: '/admin/leadership', icon: Users, desc: 'Student community leadership & mentorship' },
-    { title: 'Certifications', count: counts.certifications, href: '/admin/certifications', icon: Award, desc: 'Google Cloud, Oracle, NPTEL credentials' },
-    { title: 'Achievements', count: counts.achievements, href: '/admin/achievements', icon: Trophy, desc: 'Arcade Legend Tier & Hackathon distinctions' },
-    { title: 'Languages', count: counts.languages, href: '/admin/languages', icon: Languages, desc: 'Linguistic communication proficiencies' },
-    { title: 'Status Strip', count: counts.status, href: '/admin/status', icon: Activity, desc: 'Hero section top capability blocks' },
+    { title: 'Projects', count: counts.projects, href: '/admin/projects', icon: FolderGit2, desc: 'Dock Projects window + first 2 pinned desktop icons' },
+    { title: 'Tech Stack', count: counts.skills, href: '/admin/skills', icon: Wrench, desc: 'Tech Stack icon, window & Dock Py / Nl / Fs / n8n tiles' },
+    { title: 'Experience', count: counts.experience, href: '/admin/experience', icon: Briefcase, desc: 'INFOSYS AI desktop icon & Experience window' },
+    { title: 'Education', count: counts.education, href: '/admin/education', icon: GraduationCap, desc: 'B.TECH AI-ML icon, Education window & About degree' },
+    { title: 'Leadership & Hack', count: counts.leadership, href: '/admin/leadership', icon: Users, desc: 'GDGoC LEAD & KLH 24H HACK icons + Community window' },
+    { title: 'Credentials', count: counts.certifications, href: '/admin/certifications', icon: Award, desc: 'Desktop Credentials count badge & expandable archive' },
+    { title: 'Honors & Tier', count: counts.achievements, href: '/admin/achievements', icon: Trophy, desc: 'Featured highlight banner inside Credentials window' },
+    { title: 'Languages', count: counts.languages, href: '/admin/languages', icon: Languages, desc: 'Desktop Languages count badge & Languages window' },
+    { title: 'Status (Legacy)', count: counts.status, href: '/admin/status', icon: Activity, desc: 'Archived from old layout (kept synced, hidden on desktop)' },
   ];
 
   return (
@@ -151,13 +151,13 @@ export default function DashboardOverviewPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-[10px] font-mono tracking-widest text-[#666666] dark:text-[#A8A8A8] uppercase mb-1">
-              <span>[ OVERVIEW // CMS CONSOLE ]</span>
+              <span>[ OVERVIEW // DESKTOP PORTFOLIO CMS ]</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#111111] dark:text-[#F5F5F2]">
               Portfolio Content Manager
             </h1>
             <p className="text-xs text-[#666666] dark:text-[#A8A8A8] mt-1">
-              Select any section below to add, edit, or toggle items dynamically on Shiva Peddi's portfolio.
+              Manage every home-screen icon, dock shortcut, and macOS window displayed on Shiva Peddi&apos;s live desktop portfolio.
             </p>
           </div>
 
@@ -248,7 +248,7 @@ export default function DashboardOverviewPage() {
         })}
       </div>
 
-      {/* Profile quick access */}
+      {/* Profile & Desktop Map quick access */}
       <div className="border border-[#D8D8D5] dark:border-[#333333] bg-white dark:bg-[#181818] p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 border border-[#D8D8D5] dark:border-[#333333] bg-[#F5F5F2] dark:bg-[#111111] flex items-center justify-center font-bold font-mono">
@@ -256,21 +256,30 @@ export default function DashboardOverviewPage() {
           </div>
           <div>
             <h3 className="text-sm font-bold text-[#111111] dark:text-[#F5F5F2]">
-              Profile, Bio & Contact Details
+              Desktop Map, Profile &amp; Contact Targets
             </h3>
             <p className="text-xs text-[#666666] dark:text-[#A8A8A8]">
-              Update headline, location, bio narrative, and social media handles.
+              Inspect all 11 home-screen icons and dock tiles, or update ABOUT.TXT, Outlook EMAIL ME, GitHub, and LinkedIn links.
             </p>
           </div>
         </div>
 
-        <AppLink
-          href="/admin/profile"
-          className="inline-flex items-center gap-2 bg-[#111111] text-[#F5F5F2] dark:bg-[#F5F5F2] dark:text-[#111111] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
-        >
-          <User className="w-3.5 h-3.5" />
-          <span>Edit Profile</span>
-        </AppLink>
+        <div className="flex flex-wrap items-center gap-2">
+          <AppLink
+            href="/admin/desktop"
+            className="inline-flex items-center gap-2 border border-[#D8D8D5] dark:border-[#333333] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider hover:border-[#111111] dark:hover:border-[#F5F5F2] transition-colors"
+          >
+            <span>Desktop Map</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </AppLink>
+          <AppLink
+            href="/admin/profile"
+            className="inline-flex items-center gap-2 bg-[#111111] text-[#F5F5F2] dark:bg-[#F5F5F2] dark:text-[#111111] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider hover:opacity-90 transition-opacity"
+          >
+            <User className="w-3.5 h-3.5" />
+            <span>Edit Profile</span>
+          </AppLink>
+        </div>
       </div>
     </div>
   );

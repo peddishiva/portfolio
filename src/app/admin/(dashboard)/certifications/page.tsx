@@ -160,13 +160,13 @@ export default function AdminCertificationsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D8D8D5] dark:border-[#333333] pb-6">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-[#666666] dark:text-[#A8A8A8] uppercase mb-1">
-            [ CONTENT // CERTIFICATIONS ]
+            [ ICON // N CREDENTIALS &amp; DOCK ARCHIVE ]
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#111111] dark:text-[#F5F5F2]">
-            Recognition & Credentials
+            Credentials Archive
           </h1>
           <p className="text-xs text-[#666666] dark:text-[#A8A8A8] mt-1">
-            Manage industry certifications, verified badges, and the interactive cards showcase.
+            Published credentials set the home-screen count badge and populate the expandable list inside the Credentials &amp; Recognition window.
           </p>
         </div>
 

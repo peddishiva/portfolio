@@ -1,7 +1,12 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import { isDragDistanceExceeded, type DesktopItem, type DesktopPosition } from '@/lib/desktopLayout';
+import {
+  isDragDistanceExceeded,
+  type DesktopItem,
+  type DesktopPosition,
+  type LaunchOriginRect,
+} from '@/lib/desktopLayout';
 import { DesktopIconArtwork } from './DesktopIconArtwork';
 
 interface DesktopIconProps {
@@ -10,7 +15,8 @@ interface DesktopIconProps {
   active: boolean;
   mode: 'desktop' | 'mobile';
   href?: string;
-  onOpen: (item: DesktopItem) => void;
+  entranceDelayMs?: number;
+  onOpen: (item: DesktopItem, originRect?: LaunchOriginRect) => void;
   onMove: (id: string, nextPos: DesktopPosition) => void;
 }
 
@@ -20,6 +26,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   active,
   mode,
   href,
+  entranceDelayMs = 0,
   onOpen,
   onMove,
 }) => {
@@ -86,6 +93,11 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     }
   };
 
+  const getOriginRect = (el: HTMLElement): LaunchOriginRect => {
+    const r = el.getBoundingClientRect();
+    return { left: r.left, top: r.top, width: r.width, height: r.height };
+  };
+
   const handleClick = (e: React.MouseEvent<HTMLElement>) => {
     if (didDragRef.current) {
       e.preventDefault();
@@ -93,7 +105,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
       return;
     }
     if (!href) {
-      onOpen(item);
+      onOpen(item, getOriginRect(e.currentTarget));
     }
   };
 
@@ -107,14 +119,14 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      onOpen(item);
+      onOpen(item, getOriginRect(e.currentTarget));
     }
   };
 
   // Pure frameless macOS Finder label: white over dark portrait areas, charcoal over white field
   const useLightInk = mode === 'desktop' && item.labelTone === 'light';
 
-  const sharedStyle =
+  const sharedStyle: React.CSSProperties =
     mode === 'desktop'
       ? {
           left: `${position.x}%`,
@@ -123,13 +135,16 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
             ? 'translate(-50%, -50%) scale(1.09)'
             : 'translate(-50%, -50%)',
           zIndex: isDragging ? 35 : active ? 22 : 12,
+          animationDelay: entranceDelayMs ? `${entranceDelayMs}ms` : undefined,
         }
-      : undefined;
+      : {
+          animationDelay: entranceDelayMs ? `${entranceDelayMs}ms` : undefined,
+        };
 
-  const sharedClassName = `group flex flex-col items-center gap-[5px] outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[3px] transition-transform duration-150 ease-out touch-none ${
+  const sharedClassName = `group flex flex-col items-center gap-[5px] outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[4px] transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] touch-none ${
     mode === 'desktop'
-      ? 'absolute cursor-pointer hover:scale-[1.07] active:scale-[1.02]'
-      : 'relative p-1 active:scale-95'
+      ? `absolute cursor-pointer mac-icon-arrive ${isDragging ? '' : 'hover:scale-[1.06] active:scale-[0.95]'}`
+      : 'relative p-1 mac-icon-arrive-mobile active:scale-[0.92]'
   }`;
 
   const ariaLabel = `Open ${item.label}${item.subtitle ? ` — ${item.subtitle}` : ''}`;

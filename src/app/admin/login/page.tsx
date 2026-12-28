@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { createClient, getSupabaseBrowserStatus } from '@/lib/supabase/client';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { AppLink, useAppNavigation } from '@/components/NavigationContext';
 import {
@@ -22,13 +22,20 @@ export default function AdminLoginPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  const [configIssue, setConfigIssue] = useState<'missing' | 'placeholder' | 'invalid-url' | null>(null);
+
   useEffect(() => {
+    const status = getSupabaseBrowserStatus();
+    if (!status.configured && status.reason) {
+      setConfigIssue(status.reason);
+    }
+
     if (typeof window !== 'undefined') {
       const search = new URLSearchParams(window.location.search);
       const queryError = search.get('error');
       if (queryError === 'unauthorized') {
         setErrorMsg('This account is not authorized as an administrator. Please contact Shiva Peddi.');
-      } else if (queryError === 'configuration') {
+      } else if (queryError === 'configuration' && status.configured) {
         setErrorMsg('System configuration error: Database client could not be initialized.');
       }
     }
@@ -38,6 +45,18 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    const status = getSupabaseBrowserStatus();
+    if (!status.configured) {
+      setConfigIssue(status.reason || 'missing');
+      setErrorMsg(
+        status.reason === 'placeholder'
+          ? 'Supabase is still set to a placeholder URL/key (such as your-project.supabase.co). Replace NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY with your real Supabase project values in Settings → Secrets (and Vercel Environment Variables).'
+          : 'Database configuration missing. Set valid NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY values in Settings → Secrets.'
+      );
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -122,7 +141,14 @@ export default function AdminLoginPage() {
       // Successful admin login
       navigate('/admin/dashboard');
     } catch (err: any) {
-      setErrorMsg(err.message || 'An unexpected error occurred.');
+      const msg = String(err?.message || '');
+      if (msg.toLowerCase().includes('failed to fetch') || err instanceof TypeError) {
+        setErrorMsg(
+          'Could not reach the Supabase authentication server. Double-check that NEXT_PUBLIC_SUPABASE_URL is your real https://<project-ref>.supabase.co URL and your network allows access to it.'
+        );
+      } else {
+        setErrorMsg(msg || 'An unexpected error occurred.');
+      }
       setLoading(false);
     }
   };
@@ -163,6 +189,29 @@ export default function AdminLoginPage() {
           <p className="text-xs text-[#666666] dark:text-[#A8A8A8] mb-6 leading-relaxed">
             Manage and update Shiva Peddi's portfolio data, projects, credentials, and experience.
           </p>
+
+          {configIssue && !errorMsg && (
+            <div className="mb-6 p-4 border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-950 dark:text-amber-200 text-xs flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
+              <div className="leading-relaxed">
+                {configIssue === 'placeholder' ? (
+                  <>
+                    <strong>Supabase URL/key is still a placeholder.</strong> Replace{' '}
+                    <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
+                    <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>{' '}
+                    with your real Supabase project values in Settings → Secrets (or Vercel Environment Variables), then refresh.
+                  </>
+                ) : (
+                  <>
+                    <strong>Supabase credentials are missing or invalid.</strong> Set real{' '}
+                    <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_URL</code> and{' '}
+                    <code className="font-mono text-[11px]">NEXT_PUBLIC_SUPABASE_ANON_KEY</code>{' '}
+                    values to enable admin sign-in.
+                  </>
+                )}
+              </div>
+            </div>
+          )}
 
           {errorMsg && (
             <div className="mb-6 p-4 border border-rose-300 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2.5">

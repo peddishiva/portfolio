@@ -97,15 +97,15 @@ export default function AdminProfilePage() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div className="border-b border-[#D8D8D5] dark:border-[#333333] pb-6">
-        <div className="text-[10px] font-mono tracking-widest text-[#666666] dark:text-[#A8A8A8] uppercase mb-1">
-          [ CONFIGURATION // PROFILE ]
+      <div className="border-b border-[#D8D8D5] dark:border-[#333333] pb-6 space-y-2">
+        <div className="text-[10px] font-mono tracking-widest text-[#666666] dark:text-[#A8A8A8] uppercase">
+          [ IDENTITY // ABOUT.TXT &amp; DOCK CONTACTS ]
         </div>
         <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#111111] dark:text-[#F5F5F2]">
-          Profile & Identity Settings
+          Profile &amp; Contact Settings
         </h1>
-        <p className="text-xs text-[#666666] dark:text-[#A8A8A8] mt-1">
-          Manage your hero display name, bio narrative, headline, and external contact destinations.
+        <p className="text-xs text-[#666666] dark:text-[#A8A8A8]">
+          Updates the ABOUT ME window (blank lines split paragraphs), mobile header, Dock GitHub &amp; LinkedIn icons, the Mail Me composer, and the home-screen EMAIL ME Outlook Web redirect.
         </p>
       </div>
 

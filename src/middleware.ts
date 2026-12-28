@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { isValidSupabaseConfig } from '@/lib/supabase/config';
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
@@ -18,8 +19,8 @@ export async function middleware(request: NextRequest) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  // If Supabase environment is missing, deny access to protected areas
-  if (!supabaseUrl || !supabaseAnonKey) {
+  // If Supabase environment is missing or still using placeholders, deny access cleanly
+  if (!isValidSupabaseConfig(supabaseUrl, supabaseAnonKey)) {
     if (pathname.startsWith('/api/admin')) {
       return NextResponse.json(
         { error: 'Unauthorized: Service unconfigured.' },
@@ -29,7 +30,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/admin/login?error=configuration', request.url));
   }
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createServerClient(supabaseUrl!, supabaseAnonKey!, {
     cookies: {
       getAll() {
         return request.cookies.getAll();

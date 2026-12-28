@@ -21,20 +21,37 @@ import {
   Menu,
   X,
   Shield,
+  Monitor,
 } from 'lucide-react';
 
-const NAV_ITEMS = [
-  { href: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard },
-  { href: '/admin/profile', label: 'Profile', icon: User },
-  { href: '/admin/projects', label: 'Projects', icon: FolderGit2 },
-  { href: '/admin/skills', label: 'Skills & Toolkit', icon: Wrench },
-  { href: '/admin/experience', label: 'Experience', icon: Briefcase },
-  { href: '/admin/education', label: 'Education', icon: GraduationCap },
-  { href: '/admin/leadership', label: 'Leadership', icon: Users },
-  { href: '/admin/certifications', label: 'Certifications', icon: Award },
-  { href: '/admin/achievements', label: 'Achievements', icon: Trophy },
-  { href: '/admin/languages', label: 'Languages', icon: Languages },
-  { href: '/admin/status', label: 'Status Strip', icon: Activity },
+const NAV_GROUPS = [
+  {
+    title: 'Desktop & Identity',
+    items: [
+      { href: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard },
+      { href: '/admin/desktop', label: 'Desktop & Dock', icon: Monitor },
+      { href: '/admin/profile', label: 'Profile & Contact', icon: User },
+    ],
+  },
+  {
+    title: 'Icons & Windows',
+    items: [
+      { href: '/admin/projects', label: 'Projects', icon: FolderGit2 },
+      { href: '/admin/skills', label: 'Tech Stack', icon: Wrench },
+      { href: '/admin/experience', label: 'Experience', icon: Briefcase },
+      { href: '/admin/education', label: 'Education', icon: GraduationCap },
+      { href: '/admin/leadership', label: 'Leadership & Hack', icon: Users },
+      { href: '/admin/certifications', label: 'Credentials', icon: Award },
+      { href: '/admin/achievements', label: 'Honors & Tier', icon: Trophy },
+      { href: '/admin/languages', label: 'Languages', icon: Languages },
+    ],
+  },
+  {
+    title: 'Archive',
+    items: [
+      { href: '/admin/status', label: 'Status (Legacy)', icon: Activity },
+    ],
+  },
 ];
 
 interface AdminNavProps {
@@ -113,26 +130,33 @@ export function AdminNav({ userEmail, children }: AdminNavProps) {
           </div>
 
           {/* Navigation Links */}
-          <nav className="p-3 space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = pathname === item.href;
-              return (
-                <AppLink
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-2.5 text-xs font-mono tracking-wide transition-colors ${
-                    isActive
-                      ? 'bg-[#111111] text-[#F5F5F2] dark:bg-[#F5F5F2] dark:text-[#111111] font-bold'
-                      : 'text-[#555555] dark:text-[#A8A8A8] hover:bg-[#F5F5F2] dark:hover:bg-[#222222] hover:text-[#111111] dark:hover:text-[#F5F5F2]'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                </AppLink>
-              );
-            })}
+          <nav className="p-3 space-y-4">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.title} className="space-y-1">
+                <div className="px-3 pb-1 text-[9px] font-mono uppercase tracking-[0.16em] text-[#888888] dark:text-[#777777]">
+                  {group.title}
+                </div>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = pathname === item.href;
+                  return (
+                    <AppLink
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`flex items-center gap-3 px-3 py-2 text-xs font-mono tracking-wide transition-colors ${
+                        isActive
+                          ? 'bg-[#111111] text-[#F5F5F2] dark:bg-[#F5F5F2] dark:text-[#111111] font-bold'
+                          : 'text-[#555555] dark:text-[#A8A8A8] hover:bg-[#F5F5F2] dark:hover:bg-[#222222] hover:text-[#111111] dark:hover:text-[#F5F5F2]'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </AppLink>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
         </div>
 

@@ -127,18 +127,34 @@ export default function AdminLeadershipPage() {
     }
   };
 
+  const handleTogglePublished = async (item: LeadershipRow) => {
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from('leadership')
+        .update({ is_published: !item.is_published, updated_at: new Date().toISOString() })
+        .eq('id', item.id);
+      if (error) throw error;
+      setItems((prev) =>
+        prev.map((i) => (i.id === item.id ? { ...i, is_published: !i.is_published } : i))
+      );
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to toggle publication status');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#D8D8D5] dark:border-[#333333] pb-6">
         <div>
           <div className="text-[10px] font-mono tracking-widest text-[#666666] dark:text-[#A8A8A8] uppercase mb-1">
-            [ CONTENT // LEADERSHIP ]
+            [ ICONS // GDGoC LEAD &amp; KLH 24H HACK ]
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#111111] dark:text-[#F5F5F2]">
-            Leadership & Community
+            Leadership &amp; Hackathon
           </h1>
           <p className="text-xs text-[#666666] dark:text-[#A8A8A8] mt-1">
-            Manage community coordination, student mentorship, and organizational responsibilities.
+            #1 published entry powers the main leadership profile; #2 updates the Hackathon Highlight card inside the Leadership &amp; Hackathon window.
           </p>
         </div>
 
@@ -210,6 +226,18 @@ export default function AdminLeadershipPage() {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleTogglePublished(item)}
+                  className="p-1.5 border border-[#D8D8D5] dark:border-[#333333] cursor-pointer"
+                  title={item.is_published ? 'Unpublish' : 'Publish'}
+                >
+                  {item.is_published ? (
+                    <Eye className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <EyeOff className="w-4 h-4 text-[#888888]" />
+                  )}
+                </button>
                 <button
                   onClick={() => openEditModal(item)}
                   className="p-1.5 border border-[#D8D8D5] dark:border-[#333333]"
