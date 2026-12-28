@@ -1,0 +1,401 @@
+'use client';
+
+import React from 'react';
+import {
+  Award,
+  Briefcase,
+  FolderOpen,
+  RotateCcw,
+  User,
+} from 'lucide-react';
+import type { DesktopWindowKind, DesktopWindowState } from '@/lib/desktopLayout';
+
+interface DesktopDockProps {
+  openKinds: Set<DesktopWindowKind>;
+  minimizedWindows: DesktopWindowState[];
+  githubUrl: string;
+  linkedinUrl: string;
+  onOpenWindow: (kind: DesktopWindowKind, title: string, refId?: string) => void;
+  onRestoreWindow: (id: string) => void;
+  onResetIcons: () => void;
+}
+
+interface DockButtonProps {
+  label: string;
+  active?: boolean;
+  onClick?: () => void;
+  href?: string;
+  external?: boolean;
+  className?: string;
+  hideOnMobile?: boolean;
+  dataDockKind?: DesktopWindowKind;
+  dataDockWindow?: string;
+  dataMinimizeTarget?: boolean;
+  children: React.ReactNode;
+}
+
+/** Authentic macOS glossy GitHub Octocat icon */
+const MacGitHubIcon: React.FC = () => (
+  <svg viewBox="0 0 64 64" className="w-full h-full rounded-[10px]" aria-hidden="true">
+    <defs>
+      <linearGradient id="macGhBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#32383F" />
+        <stop offset="48%" stopColor="#1B1F24" />
+        <stop offset="100%" stopColor="#0D1117" />
+      </linearGradient>
+      <linearGradient id="macGhSheen" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.22" />
+        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+      </linearGradient>
+    </defs>
+    <rect width="64" height="64" rx="14" fill="url(#macGhBg)" />
+    <path d="M0 0h64v26C48 31 16 31 0 26Z" fill="url(#macGhSheen)" />
+    <path
+      fill="#FFFFFF"
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M32 12c-11.05 0-20 8.95-20 20 0 8.84 5.73 16.34 13.68 18.99 1 .18 1.37-.43 1.37-.96 0-.48-.02-1.74-.03-3.41-5.56 1.21-6.74-2.68-6.74-2.68-.91-2.31-2.22-2.92-2.22-2.92-1.82-1.24.14-1.22.14-1.22 2.01.14 3.06 2.06 3.06 2.06 1.79 3.06 4.68 2.18 5.82 1.66.18-1.29.7-2.18 1.27-2.68-4.44-.5-9.11-2.22-9.11-9.88 0-2.18.78-3.97 2.06-5.36-.21-.5-.89-2.54.2-5.29 0 0 1.68-.54 5.5 2.05a19.1 19.1 0 0 1 10.02 0c3.82-2.59 5.5-2.05 5.5-2.05 1.09 2.75.41 4.79.2 5.29 1.28 1.39 2.06 3.18 2.06 5.36 0 7.68-4.68 9.37-9.13 9.87.72.62 1.36 1.84 1.36 3.7 0 2.67-.02 4.82-.02 5.48 0 .53.36 1.15 1.38.96C46.28 48.33 52 40.84 52 32c0-11.05-8.95-20-20-20Z"
+    />
+  </svg>
+);
+
+/** Authentic macOS glossy LinkedIn icon */
+const MacLinkedInIcon: React.FC = () => (
+  <svg viewBox="0 0 64 64" className="w-full h-full rounded-[10px]" aria-hidden="true">
+    <defs>
+      <linearGradient id="macInBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#2692E8" />
+        <stop offset="52%" stopColor="#0A66C2" />
+        <stop offset="100%" stopColor="#074B8F" />
+      </linearGradient>
+      <linearGradient id="macInSheen" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.28" />
+        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+      </linearGradient>
+    </defs>
+    <rect width="64" height="64" rx="14" fill="url(#macInBg)" />
+    <path d="M0 0h64v25C48 31 16 31 0 25Z" fill="url(#macInSheen)" />
+    <path
+      fill="#FFFFFF"
+      d="M19.8 25.4h6.35v20.4H19.8V25.4Zm3.18-10.16a3.68 3.68 0 1 1 0 7.36 3.68 3.68 0 0 1 0-7.36ZM30.14 25.4h6.08v2.79h.09c.85-1.6 2.91-3.29 6-3.29 6.41 0 7.6 4.22 7.6 9.7v11.2h-6.34v-9.93c0-2.37-.04-5.41-3.3-5.41-3.3 0-3.81 2.58-3.81 5.24v10.1h-6.32V25.4Z"
+    />
+  </svg>
+);
+
+/** Authentic macOS Apple Mail sky-blue glossy squircle with 3D satin envelope */
+const MacMailIcon: React.FC = () => (
+  <svg viewBox="0 0 64 64" className="w-full h-full rounded-[10px]" aria-hidden="true">
+    <defs>
+      <linearGradient id="macMailBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#56C9FF" />
+        <stop offset="48%" stopColor="#1E88F6" />
+        <stop offset="100%" stopColor="#0C5EE8" />
+      </linearGradient>
+      <linearGradient id="macMailSheen" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
+        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+      </linearGradient>
+      <linearGradient id="macEnvBody" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#FFFFFF" />
+        <stop offset="100%" stopColor="#E6EEF8" />
+      </linearGradient>
+      <linearGradient id="macEnvFlap" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#FFFFFF" />
+        <stop offset="100%" stopColor="#F1F6FC" />
+      </linearGradient>
+      <filter id="macEnvShadow" x="-15%" y="-15%" width="130%" height="145%">
+        <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#043A96" floodOpacity="0.36" />
+      </filter>
+    </defs>
+    <rect width="64" height="64" rx="14" fill="url(#macMailBg)" />
+    <path d="M0 0h64v24C46 30 18 30 0 24Z" fill="url(#macMailSheen)" />
+    <g filter="url(#macEnvShadow)">
+      <rect x="11" y="18" width="42" height="29" rx="3.2" fill="url(#macEnvBody)" />
+      {/* Bottom left & right inner envelope folds */}
+      <path d="M12.2 45.8 26.8 31.8M51.8 45.8 37.2 31.8" stroke="#C6D6EA" strokeWidth="1.25" strokeLinecap="round" />
+      {/* Flap shadow underneath */}
+      <path d="M12.4 19.6 32 36.2 51.6 19.6" fill="none" stroke="#B7CAE3" strokeWidth="1.8" strokeLinejoin="round" />
+      {/* Crisp top triangular flap */}
+      <path
+        d="M12.2 19.2c.4-.7 1.1-1.2 2-1.2h35.6c.9 0 1.6.5 2 1.2L33.8 34.4a2.8 2.8 0 0 1-3.6 0L12.2 19.2Z"
+        fill="url(#macEnvFlap)"
+      />
+    </g>
+  </svg>
+);
+
+/** Authentic glossy macOS icon featuring the iconic n8n branching node-graph symbol */
+const MacN8nIcon: React.FC = () => (
+  <svg viewBox="0 0 64 64" className="w-full h-full rounded-[10px]" aria-hidden="true">
+    <defs>
+      <linearGradient id="macN8nBg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#2A121C" />
+        <stop offset="52%" stopColor="#180A11" />
+        <stop offset="100%" stopColor="#0E060A" />
+      </linearGradient>
+      <linearGradient id="macN8nSheen" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.2" />
+        <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+      </linearGradient>
+      <linearGradient id="macN8nMark" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#FF6D5A" />
+        <stop offset="100%" stopColor="#EA4B71" />
+      </linearGradient>
+    </defs>
+    <rect width="64" height="64" rx="14" fill="url(#macN8nBg)" />
+    <path d="M0 0h64v25C48 31 16 31 0 25Z" fill="url(#macN8nSheen)" />
+    {/* Iconic n8n workflow connector curves */}
+    <path
+      d="M15.5 34h10.5M34 34c4 0 4.5-11 9.5-11h3.5M34 34c4 0 4.5 11 9.5 11"
+      fill="none"
+      stroke="url(#macN8nMark)"
+      strokeWidth="3.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    {/* Open circular workflow nodes */}
+    <circle cx="11.5" cy="34" r="4.2" fill="#180A11" stroke="url(#macN8nMark)" strokeWidth="3.1" />
+    <circle cx="30" cy="34" r="4.2" fill="#180A11" stroke="url(#macN8nMark)" strokeWidth="3.1" />
+    <circle cx="51" cy="23" r="4.2" fill="#180A11" stroke="url(#macN8nMark)" strokeWidth="3.1" />
+    <circle cx="47.5" cy="45" r="4.2" fill="#180A11" stroke="url(#macN8nMark)" strokeWidth="3.1" />
+  </svg>
+);
+
+const DockItem: React.FC<DockButtonProps> = ({
+  label,
+  active,
+  onClick,
+  href,
+  external,
+  className = '',
+  hideOnMobile = false,
+  dataDockKind,
+  dataDockWindow,
+  dataMinimizeTarget,
+  children,
+}) => {
+  const sharedClass = `group relative flex items-center justify-center shrink-0 w-10 h-10 sm:w-[42px] sm:h-[42px] rounded-[10px] transition-transform duration-150 ease-out hover:-translate-y-2 hover:scale-[1.16] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.28)] ${className}`;
+
+  const tooltip = (
+    <span className="pointer-events-none hidden sm:block absolute -top-9 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-[5px] bg-[#18181B]/90 text-white font-sans text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 shadow-sm">
+      {label}
+    </span>
+  );
+
+  const indicator = active ? (
+    <span
+      aria-hidden="true"
+      className="absolute -bottom-[6px] left-1/2 -translate-x-1/2 w-[4px] h-[4px] rounded-full bg-[#18181B]/80"
+    />
+  ) : null;
+
+  const wrapperClass = hideOnMobile ? 'hidden sm:flex relative' : 'flex relative';
+
+  if (href && external) {
+    return (
+      <div className={wrapperClass}>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={label}
+          className={sharedClass}
+        >
+          {tooltip}
+          {children}
+        </a>
+        {indicator}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={wrapperClass}
+      data-dock-kind={dataDockKind}
+      data-dock-window={dataDockWindow}
+      data-dock-minimize-target={dataMinimizeTarget ? 'true' : undefined}
+    >
+      <button type="button" onClick={onClick} aria-label={label} className={sharedClass}>
+        {tooltip}
+        {children}
+      </button>
+      {indicator}
+    </div>
+  );
+};
+
+const DockDivider: React.FC<{ hideOnMobile?: boolean }> = ({ hideOnMobile = false }) => (
+  <span
+    aria-hidden="true"
+    className={`w-[1px] h-7 bg-black/15 mx-[3px] shrink-0 ${
+      hideOnMobile ? 'hidden sm:block' : ''
+    }`}
+  />
+);
+
+export const DesktopDock: React.FC<DesktopDockProps> = ({
+  openKinds,
+  minimizedWindows,
+  githubUrl,
+  linkedinUrl,
+  onOpenWindow,
+  onRestoreWindow,
+  onResetIcons,
+}) => {
+  return (
+    <nav
+      aria-label="Portfolio Dock"
+      style={{
+        boxShadow:
+          '0 12px 34px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.72), inset 0 -1px 0 rgba(0, 0, 0, 0.06)',
+      }}
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-16px)] px-2.5 sm:px-3 py-[9px] rounded-[18px] bg-white/50 backdrop-blur-2xl border border-white/55 flex items-center gap-[6px] sm:gap-[8px]"
+    >
+      {/* Core Stack App Squircles (Adobe CC-inspired dark glossy dock icons) */}
+      <DockItem
+        label="Python & AI Core"
+        hideOnMobile
+        dataDockKind="toolkit"
+        onClick={() => onOpenWindow('toolkit', 'TECH STACK', 'cat-1')}
+        className="bg-gradient-to-b from-[#061844] to-[#020B24] border border-[#1E3A8A] text-[#38BDF8] font-sans font-extrabold text-[15px] tracking-tight"
+      >
+        Py
+      </DockItem>
+      <DockItem
+        label="NLP & Applied AI"
+        hideOnMobile
+        onClick={() => onOpenWindow('toolkit', 'TECH STACK', 'cat-2')}
+        className="bg-gradient-to-b from-[#210A46] to-[#110426] border border-[#5B21B6] text-[#C084FC] font-sans font-extrabold text-[15px] tracking-tight"
+      >
+        Nl
+      </DockItem>
+      <DockItem
+        label="Full-Stack & APIs"
+        hideOnMobile
+        onClick={() => onOpenWindow('toolkit', 'TECH STACK', 'cat-3')}
+        className="bg-gradient-to-b from-[#052E2B] to-[#021917] border border-[#0F766E] text-[#2DD4BF] font-sans font-extrabold text-[15px] tracking-tight"
+      >
+        Fs
+      </DockItem>
+      <DockItem
+        label="Automation & n8n"
+        hideOnMobile
+        onClick={() => onOpenWindow('toolkit', 'TECH STACK', 'cat-4')}
+        className="overflow-hidden bg-[#180A11] border border-[#EA4B71]/40"
+      >
+        <MacN8nIcon />
+      </DockItem>
+
+      <DockDivider hideOnMobile />
+
+      {/* macOS App Style Portfolio Icons */}
+      <DockItem
+        label="Projects"
+        dataDockKind="projects-index"
+        active={openKinds.has('projects-index') || openKinds.has('project')}
+        onClick={() => onOpenWindow('projects-index', 'PROJECTS')}
+        className="bg-gradient-to-b from-[#5AC8FA] to-[#007AFF] text-white"
+      >
+        <FolderOpen className="w-[21px] h-[21px]" strokeWidth={2} />
+      </DockItem>
+      <DockItem
+        label="About Me"
+        dataDockKind="about"
+        active={openKinds.has('about')}
+        onClick={() => onOpenWindow('about', 'ABOUT ME')}
+        className="bg-gradient-to-b from-[#FFE680] via-[#F7CE46] to-[#E5B822] text-[#1C1917]"
+      >
+        <User className="w-[21px] h-[21px]" strokeWidth={2.1} />
+      </DockItem>
+      <DockItem
+        label="Experience"
+        dataDockKind="experience"
+        active={openKinds.has('experience')}
+        onClick={() => onOpenWindow('experience', 'EXPERIENCE')}
+        className="bg-gradient-to-b from-[#4ADE80] to-[#16A34A] text-white"
+      >
+        <Briefcase className="w-[20px] h-[20px]" strokeWidth={2} />
+      </DockItem>
+      <DockItem
+        label="Credentials"
+        dataDockKind="credentials"
+        active={openKinds.has('credentials')}
+        onClick={() => onOpenWindow('credentials', 'CREDENTIALS & RECOGNITION')}
+        className="bg-gradient-to-b from-[#FBBF24] to-[#C2410C] text-white"
+      >
+        <Award className="w-[20px] h-[20px]" strokeWidth={2} />
+      </DockItem>
+
+      <DockDivider />
+
+      {/* Authentic MacBook-style Social & Mail Icons */}
+      <DockItem label="GitHub" href={githubUrl} external className="overflow-hidden bg-[#161B22]">
+        <MacGitHubIcon />
+      </DockItem>
+      <DockItem
+        label="LinkedIn"
+        href={linkedinUrl}
+        external
+        hideOnMobile
+        className="overflow-hidden bg-[#0A66C2]"
+      >
+        <MacLinkedInIcon />
+      </DockItem>
+      <DockItem
+        label="Mail Me"
+        dataDockKind="contact"
+        active={openKinds.has('contact')}
+        onClick={() => onOpenWindow('contact', 'GET IN TOUCH')}
+        className="overflow-hidden bg-[#1E88F6]"
+      >
+        <MacMailIcon />
+      </DockItem>
+
+      {/* Minimized Windows Tray (just like macOS Dock right section) */}
+      {minimizedWindows.length > 0 && (
+        <>
+          <DockDivider />
+          {minimizedWindows.map((win) => (
+            <DockItem
+              key={win.id}
+              label={`Restore ${win.title}`}
+              dataDockWindow={win.id}
+              onClick={() => onRestoreWindow(win.id)}
+              className="bg-gradient-to-b from-[#FFFFFF] to-[#EAEAEF] border border-black/15 p-0 overflow-hidden"
+            >
+              <div className="w-full h-full flex flex-col">
+                <div className="h-[10px] px-1 bg-[#F2F2F5] border-b border-black/10 flex items-center gap-[2px]">
+                  <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#FF5F57]" />
+                  <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#FEBC2E]" />
+                  <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#28C840]" />
+                </div>
+                <div className="flex-1 flex flex-col items-center justify-center px-0.5 gap-[2px]">
+                  <span className="font-mono text-[6px] font-semibold tracking-tight uppercase text-[#18181B] leading-none truncate w-full text-center">
+                    {win.title.split(' ')[0]}
+                  </span>
+                  <span className="w-5 h-[2px] rounded-full bg-black/15" />
+                  <span className="w-4 h-[2px] rounded-full bg-black/10" />
+                </div>
+              </div>
+            </DockItem>
+          ))}
+        </>
+      )}
+
+      <DockDivider hideOnMobile />
+
+      {/* Tidy Desktop (far-right utility slot matching Trash position) */}
+      <DockItem
+        label="Tidy Desktop"
+        hideOnMobile
+        dataMinimizeTarget
+        onClick={onResetIcons}
+        className="bg-gradient-to-b from-[#FFFFFF] to-[#E5E5EA] text-[#18181B]"
+      >
+        <RotateCcw className="w-[17px] h-[17px]" strokeWidth={2} />
+      </DockItem>
+    </nav>
+  );
+};
+

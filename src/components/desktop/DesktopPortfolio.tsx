@@ -1,0 +1,267 @@
+'use client';
+
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import type { PortfolioData, ProjectItem } from '@/types';
+import {
+  buildDefaultPositions,
+  buildDesktopItems,
+  clampIconPosition,
+  closeTopWindowState,
+  closeWindowState,
+  focusWindowState,
+  minimizeWindowState,
+  moveWindowState,
+  openWindowState,
+  restoreWindowState,
+  toggleMaximizeWindowState,
+  type DesktopItem,
+  type DesktopPosition,
+  type DesktopWindowKind,
+  type DesktopWindowState,
+} from '@/lib/desktopLayout';
+import { DesktopDock } from './DesktopDock';
+import { DesktopIcon } from './DesktopIcon';
+import { DesktopWindow } from './DesktopWindow';
+import { WindowContents } from './WindowContents';
+
+interface DesktopPortfolioProps {
+  data: PortfolioData;
+}
+
+export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
+  const items = useMemo(() => buildDesktopItems(data), [data]);
+  const defaultPositions = useMemo(() => buildDefaultPositions(items), [items]);
+
+  const [positions, setPositions] = useState<Record<string, DesktopPosition>>(defaultPositions);
+  const [windows, setWindows] = useState<DesktopWindowState[]>([]);
+  const [viewport, setViewport] = useState({ width: 1440, height: 900 });
+  const [isMobile, setIsMobile] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    setPositions(defaultPositions);
+  }, [defaultPositions]);
+
+  useEffect(() => {
+    const syncViewport = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      setViewport({ width: w, height: h });
+      setIsMobile(w < 768);
+    };
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(motionQuery.matches);
+    const onMotionChange = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+
+    syncViewport();
+    window.addEventListener('resize', syncViewport);
+    motionQuery.addEventListener('change', onMotionChange);
+
+    return () => {
+      window.removeEventListener('resize', syncViewport);
+      motionQuery.removeEventListener('change', onMotionChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setWindows((prev) => closeTopWindowState(prev));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleOpenWindow = useCallback(
+    (kind: DesktopWindowKind, title: string, refId?: string) => {
+      const windowId = kind === 'project' && refId ? `project-${refId}` : `${kind}`;
+      setWindows((prev) =>
+        openWindowState(prev, { id: windowId, kind, title, refId }, viewport)
+      );
+    },
+    [viewport]
+  );
+
+  const handleOpenIcon = useCallback(
+    (item: DesktopItem) => {
+      const windowTitle =
+        item.kind === 'project'
+          ? data.projects.items.find((p) => p.id === item.refId)?.title ?? item.label
+          : item.kind === 'credentials'
+          ? 'CREDENTIALS & RECOGNITION'
+          : item.kind === 'about'
+          ? 'ABOUT ME'
+          : item.kind === 'community'
+          ? 'LEADERSHIP & HACKATHON'
+          : item.kind === 'experience'
+          ? 'EXPERIENCE'
+          : item.kind === 'toolkit'
+          ? 'TECH STACK'
+          : item.kind === 'education'
+          ? 'EDUCATION'
+          : item.kind === 'languages'
+          ? 'LANGUAGES'
+          : 'GET IN TOUCH';
+      handleOpenWindow(item.kind, windowTitle, item.refId);
+    },
+    [data.projects.items, handleOpenWindow]
+  );
+
+  const handleOpenProjectFromIndex = useCallback(
+    (project: ProjectItem) => {
+      handleOpenWindow('project', project.title, project.id);
+    },
+    [handleOpenWindow]
+  );
+
+  const handleMoveIcon = useCallback((id: string, nextPos: DesktopPosition) => {
+    const clamped = clampIconPosition(nextPos);
+    setPositions((prev) => ({ ...prev, [id]: clamped }));
+  }, []);
+
+  const handleResetIcons = useCallback(() => {
+    setPositions(defaultPositions);
+  }, [defaultPositions]);
+
+  const handlePointerMoveStage = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (isMobile || reducedMotion) return;
+      const nx = (e.clientX / (viewport.width || 1440) - 0.5) * -10;
+      const ny = (e.clientY / (viewport.height || 900) - 0.5) * -8;
+      setParallax({ x: nx, y: ny });
+    },
+    [isMobile, reducedMotion, viewport.height, viewport.width]
+  );
+
+  const openKinds = useMemo(
+    () => new Set<DesktopWindowKind>(windows.map((w) => w.kind)),
+    [windows]
+  );
+
+  const minimizedWindows = useMemo(
+    () => windows.filter((w) => w.minimized),
+    [windows]
+  );
+
+  const topWindowId = useMemo(() => {
+    const visible = windows.filter((w) => !w.minimized);
+    if (visible.length === 0) return null;
+    return visible.reduce((best, curr) => (curr.zIndex > best.zIndex ? curr : best)).id;
+  }, [windows]);
+
+  return (
+    <div
+      onPointerMove={handlePointerMoveStage}
+      className="relative w-full min-h-dvh md:h-dvh md:overflow-hidden bg-[#FFFFFF] text-[#111111] select-none"
+    >
+      <h1 className="sr-only">
+        {data.personal.name} {data.personal.surname} — {data.personal.tagline}
+      </h1>
+
+      {/* Pure edge-to-edge white gallery canvas with monumental soft-focus side-profile portrait */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden bg-[#FFFFFF]"
+      >
+        <div
+          className="absolute inset-0 transition-transform duration-300 ease-out will-change-transform flex items-center justify-center"
+          style={{
+            transform:
+              !isMobile && !reducedMotion
+                ? `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.22) translateY(2%)`
+                : 'scale(1.14)',
+          }}
+        >
+          <img
+            src="/assets/aistudio/left_view_a3c56bf9.png"
+            alt=""
+            className="w-full h-full object-cover object-center blur-[4.2px] saturate-[0.95]"
+          />
+        </div>
+        <div className="md:hidden absolute inset-0 bg-white/58 pointer-events-none" />
+      </div>
+
+      {/* Main interactive desktop canvas — zero navbar chrome on desktop */}
+      <main id="main-content" className="relative z-[10] w-full md:h-full">
+        {/* Desktop free-form draggable Finder icon cluster */}
+        <div className="hidden md:block relative w-full h-full">
+          {items.map((item) => (
+            <DesktopIcon
+              key={item.id}
+              item={item}
+              position={positions[item.id] ?? item.defaultPosition}
+              active={windows.some(
+                (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
+              )}
+              mode="desktop"
+              onOpen={handleOpenIcon}
+              onMove={handleMoveIcon}
+            />
+          ))}
+        </div>
+
+        {/* Mobile structured portrait backdrop + touch icon grid */}
+        <div className="md:hidden pt-10 pb-28 px-4 flex flex-col items-center gap-6">
+          <div className="text-center space-y-1 px-3 py-1.5">
+            <div className="font-sans text-sm font-extrabold tracking-[0.12em] uppercase text-[#111111]">
+              {data.personal.name} {data.personal.surname}
+            </div>
+            <p className="font-sans text-[11px] font-medium text-zinc-700 max-w-[260px]">
+              {data.personal.tagline}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-x-2 gap-y-5 w-full max-w-[356px] place-items-start justify-items-center">
+            {items.map((item) => (
+              <DesktopIcon
+                key={item.id}
+                item={item}
+                position={item.defaultPosition}
+                active={windows.some((w) => w.kind === item.kind)}
+                mode="mobile"
+                onOpen={handleOpenIcon}
+                onMove={handleMoveIcon}
+              />
+            ))}
+          </div>
+        </div>
+      </main>
+
+      {/* Open macOS-style Windows Layer */}
+      {windows.map((win) => (
+        <DesktopWindow
+          key={win.id}
+          win={win}
+          isTop={win.id === topWindowId}
+          isMobile={isMobile}
+          onFocus={(id) => setWindows((prev) => focusWindowState(prev, id))}
+          onClose={(id) => setWindows((prev) => closeWindowState(prev, id))}
+          onMinimize={(id) => setWindows((prev) => minimizeWindowState(prev, id))}
+          onMove={(id, x, y) => setWindows((prev) => moveWindowState(prev, id, x, y, viewport))}
+          onToggleMaximize={(id) => setWindows((prev) => toggleMaximizeWindowState(prev, id))}
+        >
+          <WindowContents
+            kind={win.kind}
+            refId={win.refId}
+            data={data}
+            onOpenProject={handleOpenProjectFromIndex}
+          />
+        </DesktopWindow>
+      ))}
+
+      {/* Bottom Floating Frosted Glass Dock */}
+      <DesktopDock
+        openKinds={openKinds}
+        minimizedWindows={minimizedWindows}
+        githubUrl={data.personal.github}
+        linkedinUrl={data.personal.linkedin}
+        onOpenWindow={handleOpenWindow}
+        onRestoreWindow={(id) => setWindows((prev) => restoreWindowState(prev, id))}
+        onResetIcons={handleResetIcons}
+      />
+    </div>
+  );
+};

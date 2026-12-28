@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { portfolioData } from '../data/portfolioData';
 import { ArrowUp } from 'lucide-react';
 import { PortfolioData } from '../types';
@@ -11,6 +11,11 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ personal: propPersonal }) => {
   const personal = propPersonal || portfolioData.personal;
+  const [currentYear, setCurrentYear] = useState(2026);
+
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+  }, []);
 
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -81,7 +86,7 @@ export const Footer: React.FC<FooterProps> = ({ personal: propPersonal }) => {
 
         <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono text-[11px] text-[#666666] dark:text-[#A8A8A8]">
           <div>
-            © {new Date().getFullYear()} Shiva Peddi. Minimalist editorial engineering portfolio.
+            © {currentYear} Shiva Peddi. Minimalist editorial engineering portfolio.
           </div>
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
