@@ -191,7 +191,9 @@ export default function AdminLoginPage() {
                 <input
                   id="admin-email"
                   type="email"
+                  autoComplete="email"
                   required
+                  suppressHydrationWarning
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="peddishiva63@gmail.com"
@@ -212,7 +214,9 @@ export default function AdminLoginPage() {
                 <input
                   id="admin-password"
                   type="password"
+                  autoComplete="current-password"
                   required
+                  suppressHydrationWarning
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"

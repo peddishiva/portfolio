@@ -1,7 +1,10 @@
 import React from 'react';
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import '../index.css';
 import { ThemeProvider } from '@/context/ThemeContext';
+
+const ADMIN_THEME_INIT_SCRIPT = `(function(){try{localStorage.removeItem('portfolio-theme');localStorage.removeItem('theme-mode');var p=window.location.pathname;var isAdmin=p==='/admin'||p.indexOf('/admin/')===0;if(isAdmin&&localStorage.getItem('admin-theme')==='dark'){var root=document.documentElement;root.classList.add('dark');root.classList.remove('light');root.setAttribute('data-theme','dark');root.style.colorScheme='dark';}}catch(e){}})();`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://shivapeddi.vercel.app'),
@@ -34,7 +37,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html
+      lang="en"
+      className="light"
+      data-theme="light"
+      data-scroll-behavior="smooth"
+      style={{ colorScheme: 'light' }}
+      suppressHydrationWarning
+    >
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
@@ -46,16 +56,14 @@ export default function RootLayout({
           href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Manrope:wght@300;400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{document.documentElement.classList.remove('dark');document.documentElement.classList.add('light');document.documentElement.setAttribute('data-theme','light');document.documentElement.style.colorScheme='light';localStorage.removeItem('portfolio-theme');localStorage.removeItem('theme-mode');}catch(e){}})();`,
-          }}
-        />
       </head>
       <body
         suppressHydrationWarning
         className="antialiased selection:bg-[#111111] selection:text-[#F5F5F2] dark:selection:bg-[#F5F5F2] dark:selection:text-[#111111]"
       >
+        <Script id="admin-theme-init" strategy="beforeInteractive">
+          {ADMIN_THEME_INIT_SCRIPT}
+        </Script>
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

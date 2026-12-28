@@ -152,6 +152,11 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
     return visible.reduce((best, curr) => (curr.zIndex > best.zIndex ? curr : best)).id;
   }, [windows]);
 
+  const outlookUrl = useMemo(() => {
+    const to = (data.contact.email || data.personal.email || '').trim();
+    return `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(to)}`;
+  }, [data.contact.email, data.personal.email]);
+
   return (
     <div
       onPointerMove={handlePointerMoveStage}
@@ -197,6 +202,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
                 (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
               )}
               mode="desktop"
+              href={item.kind === 'contact' ? outlookUrl : undefined}
               onOpen={handleOpenIcon}
               onMove={handleMoveIcon}
             />
@@ -222,6 +228,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
                 position={item.defaultPosition}
                 active={windows.some((w) => w.kind === item.kind)}
                 mode="mobile"
+                href={item.kind === 'contact' ? outlookUrl : undefined}
                 onOpen={handleOpenIcon}
                 onMove={handleMoveIcon}
               />

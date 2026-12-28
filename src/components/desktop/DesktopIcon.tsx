@@ -9,6 +9,7 @@ interface DesktopIconProps {
   position: DesktopPosition;
   active: boolean;
   mode: 'desktop' | 'mobile';
+  href?: string;
   onOpen: (item: DesktopItem) => void;
   onMove: (id: string, nextPos: DesktopPosition) => void;
 }
@@ -18,6 +19,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   position,
   active,
   mode,
+  href,
   onOpen,
   onMove,
 }) => {
@@ -32,7 +34,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   const didDragRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (mode === 'mobile' || e.button !== 0) return;
     didDragRef.current = false;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -46,7 +48,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     };
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
     const state = dragState.current;
     if (!state || state.pointerId !== e.pointerId || mode !== 'desktop') return;
 
@@ -65,7 +67,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     }
   };
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLElement>) => {
     const state = dragState.current;
     if (!state || state.pointerId !== e.pointerId) return;
     try {
@@ -84,15 +86,25 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     }
   };
 
-  const handleClick = () => {
+  const handleClick = (e: React.MouseEvent<HTMLElement>) => {
     if (didDragRef.current) {
+      e.preventDefault();
       didDragRef.current = false;
       return;
     }
-    onOpen(item);
+    if (!href) {
+      onOpen(item);
+    }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (href) {
+      if (e.key === ' ') {
+        e.preventDefault();
+        e.currentTarget.click();
+      }
+      return;
+    }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onOpen(item);
@@ -102,34 +114,28 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   // Pure frameless macOS Finder label: white over dark portrait areas, charcoal over white field
   const useLightInk = mode === 'desktop' && item.labelTone === 'light';
 
-  return (
-    <button
-      type="button"
-      onClick={handleClick}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      onKeyDown={handleKeyDown}
-      aria-label={`Open ${item.label}${item.subtitle ? ` — ${item.subtitle}` : ''}`}
-      style={
-        mode === 'desktop'
-          ? {
-              left: `${position.x}%`,
-              top: `${position.y}%`,
-              transform: isDragging
-                ? 'translate(-50%, -50%) scale(1.09)'
-                : 'translate(-50%, -50%)',
-              zIndex: isDragging ? 35 : active ? 22 : 12,
-            }
-          : undefined
-      }
-      className={`group flex flex-col items-center gap-[5px] outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[3px] transition-transform duration-150 ease-out touch-none ${
-        mode === 'desktop'
-          ? 'absolute cursor-pointer hover:scale-[1.07] active:scale-[1.02]'
-          : 'relative p-1 active:scale-95'
-      }`}
-    >
+  const sharedStyle =
+    mode === 'desktop'
+      ? {
+          left: `${position.x}%`,
+          top: `${position.y}%`,
+          transform: isDragging
+            ? 'translate(-50%, -50%) scale(1.09)'
+            : 'translate(-50%, -50%)',
+          zIndex: isDragging ? 35 : active ? 22 : 12,
+        }
+      : undefined;
+
+  const sharedClassName = `group flex flex-col items-center gap-[5px] outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[3px] transition-transform duration-150 ease-out touch-none ${
+    mode === 'desktop'
+      ? 'absolute cursor-pointer hover:scale-[1.07] active:scale-[1.02]'
+      : 'relative p-1 active:scale-95'
+  }`;
+
+  const ariaLabel = `Open ${item.label}${item.subtitle ? ` — ${item.subtitle}` : ''}`;
+
+  const innerContent = (
+    <>
       <div
         className={`rounded-[2px] transition-shadow duration-150 ${
           isDragging
@@ -160,6 +166,45 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
       >
         {item.label}
       </span>
+    </>
+  );
+
+  if (href) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        draggable={false}
+        onClick={handleClick}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onKeyDown={handleKeyDown}
+        aria-label={`${ariaLabel} in Outlook`}
+        style={sharedStyle}
+        className={sharedClassName}
+      >
+        {innerContent}
+      </a>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onKeyDown={handleKeyDown}
+      aria-label={ariaLabel}
+      style={sharedStyle}
+      className={sharedClassName}
+    >
+      {innerContent}
     </button>
   );
 };
