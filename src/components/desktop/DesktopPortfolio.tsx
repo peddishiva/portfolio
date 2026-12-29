@@ -7,7 +7,6 @@ import {
   buildDesktopItems,
   clampAllWindowsToViewport,
   clampIconPosition,
-  closeTopWindowState,
   closeWindowState,
   focusWindowState,
   minimizeWindowState,
@@ -22,7 +21,11 @@ import {
   type DesktopWindowState,
   type LaunchOriginRect,
 } from '@/lib/desktopLayout';
-import { DEFAULT_ACCENT_COLOR, DEFAULT_WALLPAPER_URL } from '@/lib/siteSettings';
+import {
+  DEFAULT_ACCENT_COLOR,
+  DEFAULT_WALLPAPER_URL,
+  normalizeIconSizes,
+} from '@/lib/siteSettings';
 import { DesktopDock } from './DesktopDock';
 import { DesktopIcon } from './DesktopIcon';
 import { DesktopWindow } from './DesktopWindow';
@@ -43,11 +46,16 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   const [isMobile, setIsMobile] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [wallpaperFailed, setWallpaperFailed] = useState(false);
+  const [closeRequest, setCloseRequest] = useState<{ id: string; seq: number } | null>(null);
 
   const wallpaperUrl = wallpaperFailed
     ? DEFAULT_WALLPAPER_URL
     : data.settings?.wallpaperUrl || DEFAULT_WALLPAPER_URL;
   const accentColor = data.settings?.accentColor || DEFAULT_ACCENT_COLOR;
+  const iconSizes = useMemo(
+    () => normalizeIconSizes(data.settings?.uiCopy?.iconSizes),
+    [data.settings?.uiCopy?.iconSizes]
+  );
 
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const parallaxTargetRef = useRef({ x: 0, y: 0 });
@@ -91,16 +99,24 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
     };
   }, []);
 
+  const topWindowId = useMemo(() => {
+    const visible = windows.filter((w) => !w.minimized);
+    if (visible.length === 0) return null;
+    return visible.reduce((best, curr) => (curr.zIndex > best.zIndex ? curr : best)).id;
+  }, [windows]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setSelectedIconId(null);
-        setWindows((prev) => closeTopWindowState(prev));
+        if (topWindowId) {
+          setCloseRequest((prev) => ({ id: topWindowId, seq: (prev?.seq ?? 0) + 1 }));
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [topWindowId]);
 
   const handleOpenWindow = useCallback(
     (
@@ -217,12 +233,6 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
     [windows]
   );
 
-  const topWindowId = useMemo(() => {
-    const visible = windows.filter((w) => !w.minimized);
-    if (visible.length === 0) return null;
-    return visible.reduce((best, curr) => (curr.zIndex > best.zIndex ? curr : best)).id;
-  }, [windows]);
-
   const outlookUrl = useMemo(() => {
     const to = (data.contact.email || data.personal.email || '').trim();
     return `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(to)}`;
@@ -231,7 +241,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   return (
     <div
       onPointerMove={handlePointerMoveStage}
-      className="relative w-full min-h-dvh md:h-dvh md:overflow-hidden bg-[#FFFFFF] text-[#111111] select-none"
+      className="macos-public-ui relative w-full min-h-dvh md:h-dvh md:overflow-hidden bg-[#FFFFFF] text-[#111111] select-none"
     >
       <h1 className="sr-only">
         {data.personal.name} {data.personal.surname} — {data.personal.tagline}
@@ -289,6 +299,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
               }
               selected={selectedIconId === item.id}
               accentColor={accentColor}
+              iconSize={iconSizes.homeIconSize}
               mode="desktop"
               href={item.externalUrl ? item.externalUrl : item.kind === 'contact' ? outlookUrl : undefined}
               entranceDelayMs={idx * 22}
@@ -330,6 +341,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
                 }
                 selected={selectedIconId === item.id}
                 accentColor={accentColor}
+                iconSize={iconSizes.homeIconSize}
                 mode="mobile"
                 href={item.externalUrl ? item.externalUrl : item.kind === 'contact' ? outlookUrl : undefined}
                 entranceDelayMs={idx * 20}
@@ -358,6 +370,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
             setWindows((prev) => resizeWindowState(prev, id, width, height, viewport))
           }
           onToggleMaximize={(id) => setWindows((prev) => toggleMaximizeWindowState(prev, id))}
+          closeRequestSeq={closeRequest?.id === win.id ? closeRequest.seq : 0}
         >
           <WindowContents
             kind={win.kind}
@@ -375,6 +388,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
         githubUrl={data.personal.github}
         linkedinUrl={data.personal.linkedin}
         dockConfig={data.settings?.dockConfig}
+        iconSize={iconSizes.dockIconSize}
         onOpenWindow={handleOpenWindow}
         onRestoreWindow={(id) => setWindows((prev) => restoreWindowState(prev, id))}
         onResetIcons={handleResetIcons}

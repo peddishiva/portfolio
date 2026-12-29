@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  DEFAULT_DOCK_ICON_SIZE,
   DEFAULT_DOCK_ORDER,
   resolveDockItemMeta,
   safeAssetUrl,
@@ -21,14 +22,17 @@ import {
   EyeOff,
   Loader2,
   PanelBottom,
+  Plus,
   RotateCcw,
   Save,
   Smartphone,
+  Trash2,
   Upload,
 } from 'lucide-react';
 
 interface DockIconEditorSectionProps {
   dockConfig: DockConfig;
+  dockIconSize?: number;
   githubUrl: string;
   linkedinUrl: string;
   saving: boolean;
@@ -37,6 +41,9 @@ interface DockIconEditorSectionProps {
   onToggleHidden: (dockId: string) => void;
   onReorder: (dockId: string, delta: -1 | 1) => void;
   onResetSingle: (dockId: string) => void;
+  onRequestAdd: () => void;
+  onRequestDelete: (dockId: string) => void;
+  onRestoreDeleted: (dockId: string) => void;
   onRequestResetAll: () => void;
   onUploadImage: (dockId: string, file: File) => void;
   onSaveAll: () => void;
@@ -51,6 +58,7 @@ const GROUP_BADGE_LABELS: Record<string, string> = {
 
 export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
   dockConfig,
+  dockIconSize = DEFAULT_DOCK_ICON_SIZE,
   githubUrl,
   linkedinUrl,
   saving,
@@ -59,11 +67,19 @@ export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
   onToggleHidden,
   onReorder,
   onResetSingle,
+  onRequestAdd,
+  onRequestDelete,
+  onRestoreDeleted,
   onRequestResetAll,
   onUploadImage,
   onSaveAll,
 }) => {
-  const orderedIds = dockConfig.order.length > 0 ? dockConfig.order : DEFAULT_DOCK_ORDER;
+  const deletedIds = dockConfig.deletedIds ?? [];
+  const deletedSet = new Set(deletedIds);
+  const orderedIds = (dockConfig.order.length > 0 ? dockConfig.order : DEFAULT_DOCK_ORDER).filter(
+    (id) => !deletedSet.has(id)
+  );
+  const clampedPreviewSize = Math.max(32, Math.min(64, Math.round(dockIconSize)));
 
   return (
     <section id="dock-icons" className="space-y-3 scroll-mt-6">
@@ -74,11 +90,19 @@ export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
             <span>Dock App Icons ({orderedIds.length})</span>
           </h2>
           <p className="text-[11px] text-[#666666] dark:text-[#A8A8A8] mt-0.5">
-            Rename tooltips, upload custom app icons, customize stack monograms or external links, reorder within Dock groups, and toggle desktop or mobile visibility.
+            Add custom Dock shortcuts, rename tooltips, upload icons, reorder within groups, hide/show, or remove Dock entries without deleting underlying portfolio content.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onRequestAdd}
+            className="inline-flex items-center gap-1.5 border border-[#111111] dark:border-[#F5F5F2] px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider hover:bg-[#111111] hover:text-white dark:hover:bg-[#F5F5F2] dark:hover:text-[#111111] transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Dock Icon</span>
+          </button>
           <button
             type="button"
             onClick={onRequestResetAll}
@@ -129,7 +153,7 @@ export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
                   const ov = dockConfig.overrides?.[dockId] ?? {};
                   const hasOverride =
                     Object.keys(ov).length > 0 || dockConfig.hiddenIds.includes(dockId);
-                  const customImageSafe = ov.imageUrl ? safeAssetUrl(ov.imageUrl, '') : '';
+                  const customImageSafe = safeAssetUrl(ov.imageUrl ?? meta.imageUrl, '');
                   const surfaceClass = getDockItemSurfaceClass(dockId, Boolean(customImageSafe));
 
           return (
@@ -145,9 +169,13 @@ export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
                   <span className="text-[10px] font-mono text-[#888888] w-5 text-right">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
-                  <div className="w-20 h-16 flex items-center justify-center border border-[#EDEDEA] dark:border-[#2C2C2C] bg-[#FAFAF8] dark:bg-[#121212] p-1">
+                  <div className="w-20 h-[76px] flex items-center justify-center border border-[#EDEDEA] dark:border-[#2C2C2C] bg-[#FAFAF8] dark:bg-[#121212] p-1">
                     <div
-                      className={`w-[42px] h-[42px] rounded-[10px] overflow-hidden flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] ${surfaceClass}`}
+                      style={{
+                        width: `${clampedPreviewSize}px`,
+                        height: `${clampedPreviewSize}px`,
+                      }}
+                      className={`rounded-[10px] overflow-hidden flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] ${surfaceClass}`}
                     >
                       <DockIconArtwork
                         dockId={dockId}
@@ -208,7 +236,7 @@ export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
                         id={`dock-href-${dockId}`}
                         type="url"
                         placeholder={fallbackHref || 'https://...'}
-                        value={ov.href ?? ''}
+                        value={ov.href ?? meta.href ?? ''}
                         onChange={(e) => onUpdateOverride(dockId, { href: e.target.value })}
                         className="w-full bg-[#F5F5F2] dark:bg-[#111111] border border-[#D8D8D5] dark:border-[#333333] px-2.5 py-1.5 text-xs font-mono"
                       />
@@ -322,7 +350,16 @@ export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
                   >
                     <Smartphone className="w-3.5 h-3.5" />
                   </button>
-                  {hasOverride && (
+                  <button
+                    type="button"
+                    onClick={() => onRequestDelete(dockId)}
+                    className="p-1.5 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                    title={meta.isCustom ? `Delete custom Dock icon ${meta.label}` : `Remove ${meta.label} from Dock (can be restored)`}
+                    aria-label={`Delete dock icon ${meta.label}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                  {hasOverride && !meta.isCustom && (
                     <button
                       type="button"
                       onClick={() => onResetSingle(dockId)}
@@ -346,6 +383,11 @@ export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
               </div>
 
               <div className="pl-0 lg:pl-8 flex flex-wrap items-center gap-2 text-[10px] font-mono text-[#666666] dark:text-[#888888]">
+                {meta.isCustom && (
+                  <span className="px-1.5 py-0.5 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 uppercase font-bold">
+                    Custom
+                  </span>
+                )}
                 <span className="uppercase">{GROUP_BADGE_LABELS[meta.group] ?? meta.group} Group</span>
                 <span>·</span>
                 <span>{meta.actionLabel}</span>
@@ -365,6 +407,35 @@ export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
           );
         })}
       </div>
+
+      {/* Restore Deleted Built-In Dock Icons */}
+      {deletedIds.length > 0 && (
+        <div className="border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/20 p-4 space-y-2.5">
+          <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-amber-900 dark:text-amber-200">
+            Deleted Built-In Dock Icons ({deletedIds.length})
+          </div>
+          <p className="text-[11px] text-amber-800 dark:text-amber-300">
+            These built-in Dock entries were removed from the Dock only. Their underlying portfolio windows and records are intact and can be restored here.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {deletedIds.map((dockId) => {
+              const meta = resolveDockItemMeta(dockId, dockConfig);
+              if (!meta) return null;
+              return (
+                <button
+                  key={dockId}
+                  type="button"
+                  onClick={() => onRestoreDeleted(dockId)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-mono border border-amber-400 dark:border-amber-700 bg-white dark:bg-[#181818] text-[#111111] dark:text-[#F5F5F2] hover:border-[#111111] dark:hover:border-[#F5F5F2] cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Restore {meta.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 };

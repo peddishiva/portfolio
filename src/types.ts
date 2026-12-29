@@ -233,10 +233,30 @@ export interface DockIconOverride {
   hideOnMobile?: boolean;
 }
 
+export interface CustomDockItem {
+  id: string;
+  label: string;
+  group: 'stack' | 'apps' | 'social';
+  targetType: 'window' | 'external';
+  windowKind?: string;
+  refId?: string;
+  href?: string;
+  imageUrl?: string;
+  badgeText?: string;
+  hideOnMobile?: boolean;
+}
+
 export interface DockConfig {
   hiddenIds: string[];
+  deletedIds?: string[];
   order: string[];
   overrides?: Record<string, DockIconOverride>;
+  customItems?: CustomDockItem[];
+}
+
+export interface IconSizeSettings {
+  homeIconSize: number;
+  dockIconSize: number;
 }
 
 export interface SiteUiCopy {
@@ -248,6 +268,8 @@ export interface SiteUiCopy {
   communityHeadline?: string;
   credentialsHeadline?: string;
   primaryFocus?: string[];
+  iconSizes?: IconSizeSettings;
+  deletedDesktopIds?: string[];
 }
 
 export interface SiteSettings {
@@ -258,4 +280,3 @@ export interface SiteSettings {
   dockConfig: DockConfig;
   uiCopy: SiteUiCopy;
 }
-

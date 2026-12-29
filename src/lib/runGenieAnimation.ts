@@ -86,8 +86,8 @@ export function startGenieOverlayAnimation({
   sourceEl,
   targetRect,
   direction,
-  durationMs = direction === 'minimize' ? 620 : 520,
-  sliceCount = 28,
+  durationMs = direction === 'minimize' ? 460 : 420,
+  sliceCount = 24,
   sourceRectOverride,
   zIndex = 59,
   onComplete,
@@ -111,6 +111,7 @@ export function startGenieOverlayAnimation({
 
   const overlay = document.createElement('div');
   overlay.setAttribute('aria-hidden', 'true');
+  overlay.setAttribute('data-genie-overlay', 'true');
   overlay.style.position = 'fixed';
   overlay.style.inset = '0';
   overlay.style.width = '100%';
@@ -118,8 +119,10 @@ export function startGenieOverlayAnimation({
   overlay.style.pointerEvents = 'none';
   overlay.style.zIndex = String(zIndex);
   overlay.style.overflow = 'hidden';
+  overlay.style.contain = 'strict';
 
-  // Single soft curved ambient shadow behind the strips (avoids horizontal seam darkening)
+  // Blur-free feathered ambient shadow behind the strips (eliminates full-viewport
+  // per-frame Gaussian blur recomputation that previously dragged frame rate down).
   const svgNS = 'http://www.w3.org/2000/svg';
   const shadowSvg = document.createElementNS(svgNS, 'svg');
   shadowSvg.setAttribute('width', '100%');
@@ -131,24 +134,38 @@ export function startGenieOverlayAnimation({
   shadowSvg.style.width = '100%';
   shadowSvg.style.height = '100%';
   shadowSvg.style.pointerEvents = 'none';
-  shadowSvg.style.filter = 'blur(20px)';
-  shadowSvg.style.transform = 'translateY(10px)';
+  shadowSvg.style.transform = 'translate3d(0, 10px, 0)';
 
-  const shadowPath = document.createElementNS(svgNS, 'path');
-  shadowPath.setAttribute('fill', 'rgba(0, 0, 0, 0.22)');
-  shadowSvg.appendChild(shadowPath);
+  const shadowOuterPath = document.createElementNS(svgNS, 'path');
+  shadowOuterPath.setAttribute('fill', 'rgba(0, 0, 0, 0.055)');
+  shadowOuterPath.setAttribute('stroke', 'rgba(0, 0, 0, 0.04)');
+  shadowOuterPath.setAttribute('stroke-width', '20');
+  shadowOuterPath.setAttribute('stroke-linejoin', 'round');
+  shadowSvg.appendChild(shadowOuterPath);
+
+  const shadowInnerPath = document.createElementNS(svgNS, 'path');
+  shadowInnerPath.setAttribute('fill', 'rgba(0, 0, 0, 0.08)');
+  shadowSvg.appendChild(shadowInnerPath);
   overlay.appendChild(shadowSvg);
 
-  // Prepare clean base clone once, then duplicate cheaply
+  // Prepare lightweight base clone once, stripping expensive backdrop filters & transitions
   const baseClone = sourceEl.cloneNode(true) as HTMLElement;
   baseClone.removeAttribute('id');
   baseClone.removeAttribute('role');
   baseClone.removeAttribute('aria-label');
   baseClone.removeAttribute('aria-modal');
   baseClone.removeAttribute('aria-hidden');
+  baseClone.removeAttribute('data-window-id');
+  baseClone.removeAttribute('data-window-state');
+  baseClone.querySelector('[data-window-resize-handle="true"]')?.remove();
+  baseClone.querySelectorAll('img').forEach((img) => {
+    img.loading = 'eager';
+    img.decoding = 'sync';
+  });
   baseClone.classList.remove(
     'animate-fadeIn',
     'backdrop-blur-2xl',
+    'backdrop-saturate-[1.5]',
     'bg-white/95',
     'inset-x-2',
     'top-5',
@@ -172,11 +189,14 @@ export function startGenieOverlayAnimation({
   baseClone.style.visibility = 'visible';
   baseClone.style.opacity = '1';
   baseClone.style.backgroundColor = '#FFFFFF';
+  baseClone.style.backdropFilter = 'none';
+  baseClone.style.setProperty('-webkit-backdrop-filter', 'none');
   baseClone.style.margin = '0';
   baseClone.style.boxShadow = 'none';
   baseClone.style.pointerEvents = 'none';
   baseClone.style.animation = 'none';
   baseClone.style.transition = 'none';
+  baseClone.style.willChange = 'auto';
   baseClone.style.width = `${winRect.width}px`;
   baseClone.style.height = `${winRect.height}px`;
 
@@ -185,7 +205,7 @@ export function startGenieOverlayAnimation({
     baseScroll.style.overflow = 'hidden';
     if (savedScrollTop > 0) {
       const scrollWrap = document.createElement('div');
-      scrollWrap.style.transform = `translateY(${-savedScrollTop}px)`;
+      scrollWrap.style.transform = `translate3d(0, ${-savedScrollTop}px, 0)`;
       while (baseScroll.firstChild) {
         scrollWrap.appendChild(baseScroll.firstChild);
       }
@@ -209,6 +229,7 @@ export function startGenieOverlayAnimation({
     outer.style.willChange = 'transform';
     outer.style.pointerEvents = 'none';
     outer.style.backfaceVisibility = 'hidden';
+    outer.style.contain = 'layout style paint';
 
     const inner = baseClone.cloneNode(true) as HTMLElement;
     inner.style.top = `${-i * sliceHeight}px`;
@@ -218,11 +239,19 @@ export function startGenieOverlayAnimation({
     strips.push(outer);
   }
 
+  let lastOpacityStr = '1';
+
   const applyFrame = (p: number) => {
     const fade = Math.max(0, Math.min(1, (p - 0.88) / 0.12));
-    overlay.style.opacity = (1 - fade * fade).toFixed(3);
+    const nextOpacityStr = fade === 0 ? '1' : (1 - fade * fade).toFixed(3);
+    if (nextOpacityStr !== lastOpacityStr) {
+      lastOpacityStr = nextOpacityStr;
+      overlay.style.opacity = nextOpacityStr;
+    }
 
-    shadowPath.setAttribute('d', computeGenieShadowPath(p, winRect, targetRect, 24));
+    const d = computeGenieShadowPath(p, winRect, targetRect, 16);
+    shadowOuterPath.setAttribute('d', d);
+    shadowInnerPath.setAttribute('d', d);
 
     for (let i = 0; i < sliceCount; i += 1) {
       const g = computeGenieStripGeometry(i, sliceCount, p, winRect, targetRect);
@@ -235,10 +264,31 @@ export function startGenieOverlayAnimation({
 
   let rafId = 0;
   let cancelled = false;
+  let finished = false;
   let startTime: number | null = null;
+  let safetyTimer: number | null = null;
+
+  const finalize = () => {
+    if (cancelled || finished) return;
+    finished = true;
+    if (safetyTimer !== null) {
+      window.clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+    if (direction === 'restore') {
+      // Snap overlay to exact final window rect, reveal real window underneath,
+      // and peel overlay away on the very next paint frame (zero blank gap).
+      applyFrame(0);
+    }
+    onComplete();
+    rafId = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      overlay.remove();
+    });
+  };
 
   const tick = (now: number) => {
-    if (cancelled) return;
+    if (cancelled || finished) return;
     if (startTime === null) startTime = now;
     const raw = Math.min(1, (now - startTime) / durationMs);
     const p = direction === 'minimize' ? raw : 1 - raw;
@@ -246,28 +296,20 @@ export function startGenieOverlayAnimation({
 
     if (raw < 1) {
       rafId = window.requestAnimationFrame(tick);
-    } else if (direction === 'restore') {
-      // Snap overlay to exact final window rect, reveal real window underneath,
-      // and peel overlay away on the very next paint frame (zero blank gap).
-      applyFrame(0);
-      onComplete();
-      rafId = window.requestAnimationFrame(() => {
-        if (cancelled) return;
-        overlay.remove();
-      });
     } else {
-      onComplete();
-      rafId = window.requestAnimationFrame(() => {
-        if (cancelled) return;
-        overlay.remove();
-      });
+      finalize();
     }
   };
 
   rafId = window.requestAnimationFrame(tick);
+  safetyTimer = window.setTimeout(finalize, durationMs + 320);
 
   return () => {
     cancelled = true;
+    if (safetyTimer !== null) {
+      window.clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
     window.cancelAnimationFrame(rafId);
     overlay.remove();
   };

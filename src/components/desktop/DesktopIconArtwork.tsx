@@ -6,16 +6,35 @@ import type { DesktopArtworkVariant } from '@/lib/desktopLayout';
 interface DesktopIconArtworkProps {
   variant: DesktopArtworkVariant;
   shape: 'square' | 'wide' | 'portrait';
+  scale?: number;
 }
 
-export const DesktopIconArtwork: React.FC<DesktopIconArtworkProps> = ({ variant, shape }) => {
+const ARTWORK_BASE_DIMENSIONS: Record<
+  'square' | 'wide' | 'portrait',
+  { w: number; h: number }
+> = {
+  square: { w: 60, h: 60 },
+  wide: { w: 106, h: 58 },
+  portrait: { w: 60, h: 78 },
+};
+
+const DesktopIconArtworkInner: React.FC<{
+  variant: DesktopArtworkVariant;
+  shape: 'square' | 'wide' | 'portrait';
+  fixedBaseSize?: boolean;
+}> = ({ variant, shape, fixedBaseSize = false }) => {
   // Exact bychudy.com Finder thumbnail proportions: 60x60 square, 60x78 portrait, ~108x58 wide
-  const sizeClass =
-    shape === 'wide'
-      ? 'w-[94px] h-[54px] sm:w-[106px] sm:h-[58px]'
+  const sizeClass = fixedBaseSize
+    ? shape === 'wide'
+      ? 'w-[106px] h-[58px]'
       : shape === 'portrait'
-      ? 'w-[58px] h-[74px] sm:w-[60px] sm:h-[78px]'
-      : 'w-[58px] h-[58px] sm:w-[60px] sm:h-[60px]';
+      ? 'w-[60px] h-[78px]'
+      : 'w-[60px] h-[60px]'
+    : shape === 'wide'
+    ? 'w-[94px] h-[54px] sm:w-[106px] sm:h-[58px]'
+    : shape === 'portrait'
+    ? 'w-[58px] h-[74px] sm:w-[60px] sm:h-[78px]'
+    : 'w-[58px] h-[58px] sm:w-[60px] sm:h-[60px]';
 
   const baseFrame = `${sizeClass} relative overflow-hidden rounded-[2px] select-none pointer-events-none`;
 
@@ -329,4 +348,35 @@ export const DesktopIconArtwork: React.FC<DesktopIconArtworkProps> = ({ variant,
         </div>
       );
   }
+};
+
+export const DesktopIconArtwork: React.FC<DesktopIconArtworkProps> = ({
+  variant,
+  shape,
+  scale = 1,
+}) => {
+  if (Math.abs(scale - 1) < 0.001) {
+    return <DesktopIconArtworkInner variant={variant} shape={shape} />;
+  }
+  const base = ARTWORK_BASE_DIMENSIONS[shape];
+  return (
+    <div
+      style={{
+        width: `${Math.round(base.w * scale)}px`,
+        height: `${Math.round(base.h * scale)}px`,
+      }}
+      className="relative overflow-hidden rounded-[2px] shrink-0"
+    >
+      <div
+        style={{
+          width: `${base.w}px`,
+          height: `${base.h}px`,
+          transform: `scale(${scale})`,
+          transformOrigin: 'top left',
+        }}
+      >
+        <DesktopIconArtworkInner variant={variant} shape={shape} fixedBaseSize />
+      </div>
+    </div>
+  );
 };

@@ -26,6 +26,7 @@
 
 @theme {
   --font-sans: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-macos: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter', system-ui, sans-serif;
   --font-mono: 'DM Mono', 'JetBrains Mono', monospace;
   --color-bg-primary: var(--bg-primary);
   --color-bg-surface: var(--bg-surface);
@@ -192,6 +193,18 @@ body {
   color: var(--text-primary);
   overflow-x: hidden;
   transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Public portfolio macOS typography (matches bychudy.com SF Pro Text / Inter stack) */
+.macos-public-ui {
+  font-family: var(--font-macos);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.macos-public-ui .font-sans {
+  font-family: var(--font-macos);
 }
 
 /* Minimalist custom scrollbar */

@@ -18,6 +18,7 @@ interface DesktopWindowProps {
   onMove: (id: string, x: number, y: number) => void;
   onResize: (id: string, width: number, height: number) => void;
   onToggleMaximize: (id: string) => void;
+  closeRequestSeq?: number;
   children: React.ReactNode;
 }
 
@@ -32,6 +33,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
   onMove,
   onResize,
   onToggleMaximize,
+  closeRequestSeq = 0,
   children,
 }) => {
   const windowRef = useRef<HTMLDivElement | null>(null);
@@ -129,7 +131,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
   }, [cancelLaunchAnim]);
 
   // Initial window open animation (all viewports: desktop, laptop, tablet, mobile):
-  // Authentic macOS Quick Zoom + Fade In (scale 0.95 -> 1, opacity 0 -> target, zero overshoot).
+  // Clear, smooth macOS Quick Zoom + Fade In (scale 0.84 + subtle 12px lift -> 1, opacity 0 -> target).
   // Distinct from restoring a minimized window, which uses the reverse 28-strip Genie overlay.
   useLayoutEffect(() => {
     if (hasLaunchedRef.current || win.minimized || justRestored) return;
@@ -149,17 +151,18 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
     const anim = el.animate(
       [
         {
-          transform: 'scale(0.95)',
+          transform: 'scale(0.84) translate3d(0, 12px, 0)',
           opacity: 0,
         },
         {
-          transform: 'scale(1)',
+          transform: 'scale(1) translate3d(0, 0, 0)',
           opacity: targetOpacity,
         },
       ],
       {
-        duration: 210,
-        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        duration: 320,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'backwards',
       }
     );
     launchAnimRef.current = anim;
@@ -190,7 +193,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       el.style.willChange = '';
       if (active) setOpening(false);
     };
-    launchTimerRef.current = window.setTimeout(finish, 280);
+    launchTimerRef.current = window.setTimeout(finish, 400);
 
     return () => {
       active = false;
@@ -305,11 +308,11 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
     const anim = el.animate(
       [
         { transform: startTransform, opacity: safeOpacity },
-        { transform: 'scale(0.95)', opacity: 0 },
+        { transform: 'scale(0.84) translate3d(0, 8px, 0)', opacity: 0 },
       ],
       {
-        duration: 180,
-        easing: 'cubic-bezier(0.4, 0, 1, 1)',
+        duration: 240,
+        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
         fill: 'forwards',
       }
     );
@@ -326,8 +329,17 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       onClose(win.id);
     };
     anim.onfinish = finish;
-    closeTimerRef.current = window.setTimeout(finish, 240);
+    closeTimerRef.current = window.setTimeout(finish, 320);
   }, [animating, closing, cancelLaunchAnim, onClose, win.id]);
+
+  // Allow keyboard Escape close requests from DesktopPortfolio to use the same smooth exit animation
+  const handledCloseSeqRef = useRef(closeRequestSeq);
+  useEffect(() => {
+    if (closeRequestSeq > handledCloseSeqRef.current) {
+      handledCloseSeqRef.current = closeRequestSeq;
+      handleCloseClick();
+    }
+  }, [closeRequestSeq, handleCloseClick]);
 
   const handleTitlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isMobile || win.maximized || e.button !== 0 || animating || closing) return;
@@ -569,7 +581,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
           )}
         </div>
 
-        <h2 className="font-mono text-[11px] font-medium tracking-[0.12em] uppercase text-[#111111] truncate px-3">
+        <h2 className="font-sans text-[12px] font-semibold tracking-[0.04em] uppercase text-[#111111] truncate px-3">
           {win.title}
         </h2>
 

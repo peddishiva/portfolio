@@ -2,12 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DEFAULT_ACCENT_COLOR,
+  DEFAULT_DOCK_ICON_SIZE,
   DEFAULT_DOCK_ORDER,
+  DEFAULT_HOME_ICON_SIZE,
   DEFAULT_WALLPAPER_URL,
   getOrderedVisibleDockIds,
+  normalizeCustomDockItems,
   normalizeDockConfig,
   normalizeIconOverrides,
+  normalizeIconSizes,
   normalizeSiteSettings,
+  normalizeUiCopy,
   resolveDockItemMeta,
   safeAssetUrl,
   safeExternalHttpUrl,
@@ -16,6 +21,7 @@ import {
 import { portfolioData } from '../data/portfolioData';
 import {
   buildAllDesktopItemsWithOverrides,
+  buildDeletedBuiltinDesktopItems,
   buildDesktopItems,
   clampAllWindowsToViewport,
   findFreeDesktopSlot,
@@ -308,6 +314,141 @@ test('findFreeDesktopSlot avoids colliding with existing icons', () => {
       Math.abs(item.defaultPosition.y - slot.y) < 12;
     assert.equal(collides, false);
   }
+});
+
+test('normalizeIconSizes returns defaults and clamps out-of-range values', () => {
+  assert.deepEqual(normalizeIconSizes(undefined), {
+    homeIconSize: DEFAULT_HOME_ICON_SIZE,
+    dockIconSize: DEFAULT_DOCK_ICON_SIZE,
+  });
+  assert.deepEqual(normalizeIconSizes({ homeIconSize: 20, dockIconSize: 100 }), {
+    homeIconSize: 40,
+    dockIconSize: 64,
+  });
+  assert.deepEqual(normalizeIconSizes({ homeIconSize: 140, dockIconSize: 10 }), {
+    homeIconSize: 96,
+    dockIconSize: 32,
+  });
+  assert.deepEqual(normalizeIconSizes({ homeIconSize: 72.4, dockIconSize: 48.6 }), {
+    homeIconSize: 72,
+    dockIconSize: 49,
+  });
+});
+
+test('normalizeCustomDockItems sanitizes custom Dock entries and drops invalid or duplicate IDs', () => {
+  const items = normalizeCustomDockItems([
+    {
+      id: 'custom-dock-docs',
+      label: '  Docs  ',
+      group: 'apps',
+      targetType: 'external',
+      href: 'https://docs.example.com',
+      badgeText: 'DOCS!',
+      hideOnMobile: true,
+    },
+    {
+      id: 'custom-dock-docs',
+      label: 'Duplicate ID',
+      group: 'apps',
+      targetType: 'window',
+      windowKind: 'about',
+    },
+    {
+      id: 'app-projects',
+      label: 'Collides Built-In',
+      group: 'apps',
+      targetType: 'window',
+      windowKind: 'about',
+    },
+    {
+      id: 'custom-dock-bad-url',
+      label: 'Unsafe',
+      group: 'social',
+      targetType: 'external',
+      href: 'javascript:alert(1)',
+    },
+    {
+      id: 'custom-dock-proj',
+      label: 'Flagship',
+      group: 'apps',
+      targetType: 'window',
+      windowKind: 'project',
+      refId: 'proj-1',
+    },
+  ]);
+
+  assert.equal(items.length, 2);
+  assert.equal(items[0]?.id, 'custom-dock-docs');
+  assert.equal(items[0]?.href, 'https://docs.example.com/');
+  assert.equal(items[0]?.badgeText, 'DOCS');
+  assert.equal(items[0]?.hideOnMobile, true);
+  assert.equal(items[1]?.id, 'custom-dock-proj');
+  assert.equal(items[1]?.windowKind, 'project');
+  assert.equal(items[1]?.refId, 'proj-1');
+});
+
+test('normalizeDockConfig handles deletedIds and customItems cleanly without hiding underlying windows', () => {
+  const cfg = normalizeDockConfig({
+    deletedIds: ['app-credentials', 'not-real-id'],
+    hiddenIds: ['app-credentials', 'stack-py'],
+    order: ['app-projects', 'custom-dock-resume'],
+    customItems: [
+      {
+        id: 'custom-dock-resume',
+        label: 'Resume',
+        group: 'apps',
+        targetType: 'external',
+        href: 'https://example.com/resume.pdf',
+      },
+    ],
+  });
+
+  assert.deepEqual(cfg.deletedIds, ['app-credentials']);
+  assert.deepEqual(cfg.hiddenIds, ['stack-py']);
+  assert.equal(cfg.order.includes('app-credentials'), false);
+  assert.equal(cfg.order.includes('custom-dock-resume'), true);
+
+  const visible = getOrderedVisibleDockIds(cfg);
+  assert.equal(visible.includes('app-credentials'), false);
+  assert.equal(visible.includes('stack-py'), false);
+  assert.equal(visible.includes('custom-dock-resume'), true);
+
+  const deletedMeta = resolveDockItemMeta('app-credentials', cfg);
+  assert.equal(deletedMeta?.deleted, true);
+
+  const customMeta = resolveDockItemMeta('custom-dock-resume', cfg);
+  assert.equal(customMeta?.isCustom, true);
+  assert.equal(customMeta?.href, 'https://example.com/resume.pdf');
+});
+
+test('normalizeUiCopy and buildDesktopItems exclude deleted built-in icons while preserving underlying data and restore list', () => {
+  const uiCopy = normalizeUiCopy({
+    iconSizes: { homeIconSize: 70, dockIconSize: 46 },
+    deletedDesktopIds: ['icon-languages', 'unknown-id', 'icon-languages'],
+  });
+  assert.deepEqual(uiCopy.iconSizes, { homeIconSize: 70, dockIconSize: 46 });
+  assert.deepEqual(uiCopy.deletedDesktopIds, ['icon-languages']);
+
+  const modifiedData = applyPortfolioRowsToData(portfolioData, {
+    siteSettings: {
+      wallpaper_url: DEFAULT_WALLPAPER_URL,
+      accent_color: '#1D6DF3',
+      icon_overrides: {},
+      dock_config: {},
+      ui_copy: uiCopy,
+    },
+  });
+
+  const publicItems = buildDesktopItems(modifiedData);
+  const adminItems = buildAllDesktopItemsWithOverrides(modifiedData);
+  const deletedBuiltin = buildDeletedBuiltinDesktopItems(modifiedData);
+
+  assert.equal(publicItems.some((i) => i.id === 'icon-languages'), false);
+  assert.equal(adminItems.some((i) => i.id === 'icon-languages'), false);
+  assert.equal(deletedBuiltin.length, 1);
+  assert.equal(deletedBuiltin[0]?.id, 'icon-languages');
+  // Underlying portfolio language records stay completely untouched
+  assert.equal(modifiedData.signals.languages.length, portfolioData.signals.languages.length);
 });
 
 

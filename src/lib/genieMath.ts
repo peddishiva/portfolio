@@ -83,10 +83,10 @@ export function evaluateGenieBoundary(
   const dockLeft = targetRect.left;
   const dockRight = targetRect.left + targetRect.width;
 
-  // Vertical timing: bottom edge flows down into the dock slot first,
-  // stretching into the classic Genie neck while the top title bar glides behind it.
-  const bottomEase = easeInOutCubic(clamp01(p / 0.56));
-  const topEase = easeInQuad(clamp01((p - 0.24) / 0.76));
+  // Vertical timing: bottom edge sweeps smoothly into the dock slot to form the classic
+  // Genie neck while the top title bar glides behind it without stalling.
+  const bottomEase = easeInOutCubic(clamp01(p / 0.5));
+  const topEase = easeInQuad(clamp01((p - 0.14) / 0.86));
 
   const yTop = lerp(winTop, dockTop, topEase);
   const yBot = lerp(winBot, dockBot, bottomEase);
@@ -97,11 +97,11 @@ export function evaluateGenieBoundary(
   const v = clamp01((y - winTop) / channelSpan);
   const funnelT = cosineSCurve(v);
 
-  // Phase 1 smoothly pulls the straight side walls into the curved funnel channel.
-  const pinch = smoothstep(clamp01(p / 0.4));
+  // Phase 1 pulls straight side walls smoothly into the curved funnel channel.
+  const pinch = smoothstep(clamp01(p / 0.34));
 
   // Smooth lock guarantees exact dock rectangle match at p = 1.
-  const endLock = smoothstep(clamp01((p - 0.78) / 0.22));
+  const endLock = smoothstep(clamp01((p - 0.76) / 0.24));
   const effectiveT = lerp(funnelT * pinch, 1, endLock);
 
   const left = lerp(winLeft, dockLeft, effectiveT);

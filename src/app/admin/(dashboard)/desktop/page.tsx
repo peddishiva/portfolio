@@ -6,20 +6,30 @@ import { portfolioData as fallbackData } from '@/data/portfolioData';
 import { createClient } from '@/lib/supabase/client';
 import {
   buildAllDesktopItemsWithOverrides,
+  buildDeletedBuiltinDesktopItems,
   type DesktopItem,
 } from '@/lib/desktopLayout';
 import {
   DEFAULT_ACCENT_COLOR,
+  DEFAULT_DOCK_ICON_SIZE,
   DEFAULT_DOCK_ORDER,
+  DEFAULT_HOME_ICON_SIZE,
   DEFAULT_WALLPAPER_URL,
+  DOCK_ICON_SIZE_MAX,
+  DOCK_ICON_SIZE_MIN,
+  HOME_ICON_SIZE_MAX,
+  HOME_ICON_SIZE_MIN,
   normalizeDockConfig,
   normalizeIconOverrides,
+  normalizeIconSizes,
   normalizeSiteSettings,
+  normalizeUiCopy,
   resolveDockItemMeta,
   safeAssetUrl,
   safeExternalHttpUrl,
 } from '@/lib/siteSettings';
 import type {
+  CustomDockItem,
   DesktopIconOverride,
   DockConfig,
   DockIconOverride,
@@ -28,8 +38,13 @@ import type {
 } from '@/types';
 import { AppLink } from '@/components/NavigationContext';
 import { DesktopIconArtwork } from '@/components/desktop/DesktopIconArtwork';
+import {
+  DockIconArtwork,
+  getDockItemSurfaceClass,
+} from '@/components/desktop/DockIconArtwork';
 import { DockIconEditorSection } from '@/components/admin/DockIconEditorSection';
 import { AddHomeIconModal } from '@/components/admin/AddHomeIconModal';
+import { AddDockIconModal } from '@/components/admin/AddDockIconModal';
 import {
   AlertCircle,
   ArrowDown,
@@ -47,6 +62,7 @@ import {
   Plus,
   RotateCcw,
   Save,
+  SlidersHorizontal,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -85,7 +101,7 @@ export default function AdminDesktopMapPage() {
     wallpaperUrl: DEFAULT_WALLPAPER_URL,
     accentColor: DEFAULT_ACCENT_COLOR,
     iconOverrides: {},
-    dockConfig: { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER], overrides: {} },
+    dockConfig: { hiddenIds: [], deletedIds: [], order: [...DEFAULT_DOCK_ORDER], overrides: {}, customItems: [] },
     uiCopy: {},
   });
   const [loading, setLoading] = useState(true);
@@ -97,7 +113,9 @@ export default function AdminDesktopMapPage() {
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [confirmResetDock, setConfirmResetDock] = useState(false);
   const [showAddIconModal, setShowAddIconModal] = useState(false);
+  const [showAddDockModal, setShowAddDockModal] = useState(false);
   const [confirmDeleteIconId, setConfirmDeleteIconId] = useState<string | null>(null);
+  const [confirmDeleteDockId, setConfirmDeleteDockId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -126,6 +144,44 @@ export default function AdminDesktopMapPage() {
     () => buildAllDesktopItemsWithOverrides(mergedData),
     [mergedData]
   );
+
+  const deletedBuiltinDesktopItems = useMemo(
+    () => buildDeletedBuiltinDesktopItems(mergedData),
+    [mergedData]
+  );
+
+  const iconSizes = useMemo(
+    () => normalizeIconSizes(settings.uiCopy.iconSizes),
+    [settings.uiCopy.iconSizes]
+  );
+
+  const updateIconSizes = (patch: Partial<{ homeIconSize: number; dockIconSize: number }>) => {
+    setSettings((prev) => {
+      const current = normalizeIconSizes(prev.uiCopy.iconSizes);
+      const next = normalizeIconSizes({ ...current, ...patch });
+      return {
+        ...prev,
+        uiCopy: {
+          ...prev.uiCopy,
+          iconSizes: next,
+        },
+      };
+    });
+  };
+
+  const resetIconSizesToDefault = () => {
+    setSettings((prev) => ({
+      ...prev,
+      uiCopy: {
+        ...prev.uiCopy,
+        iconSizes: {
+          homeIconSize: DEFAULT_HOME_ICON_SIZE,
+          dockIconSize: DEFAULT_DOCK_ICON_SIZE,
+        },
+      },
+    }));
+    setSuccessMsg('Icon sizes reset to default (60px Home-Screen / 42px Dock). Click "Save Changes" to persist.');
+  };
 
   const outlookTarget = useMemo(() => {
     const email = (data.contact.email || data.personal.email || '').trim();
@@ -169,14 +225,51 @@ export default function AdminDesktopMapPage() {
     setSuccessMsg(`Added "${override.label}" to Home-Screen Icons. Click "Save Changes" to publish it on the desktop.`);
   };
 
-  const handleDeleteCustomIcon = (id: string) => {
+  const handleDeleteHomeIcon = (id: string) => {
+    const target = desktopItems.find((item) => item.id === id);
+    if (!target) {
+      setConfirmDeleteIconId(null);
+      return;
+    }
     setSettings((prev) => {
-      const copy = { ...prev.iconOverrides };
-      delete copy[id];
-      return { ...prev, iconOverrides: copy };
+      const nextOverrides = { ...prev.iconOverrides };
+      delete nextOverrides[id];
+
+      if (target.isCustom) {
+        return { ...prev, iconOverrides: nextOverrides };
+      }
+
+      const prevDeleted = prev.uiCopy.deletedDesktopIds ?? [];
+      const nextDeleted = Array.from(new Set([...prevDeleted, id]));
+      return {
+        ...prev,
+        iconOverrides: nextOverrides,
+        uiCopy: {
+          ...prev.uiCopy,
+          deletedDesktopIds: nextDeleted,
+        },
+      };
     });
     setConfirmDeleteIconId(null);
-    setSuccessMsg('Custom icon removed locally. Click "Save Changes" to publish.');
+    setSuccessMsg(
+      target.isCustom
+        ? `Deleted custom icon "${target.label}". Click "Save Changes" to persist.`
+        : `Removed "${target.label}" from the desktop (underlying portfolio data is preserved). Click "Save Changes" to persist.`
+    );
+  };
+
+  const handleRestoreBuiltinDesktopIcon = (id: string) => {
+    const restored = deletedBuiltinDesktopItems.find((item) => item.id === id);
+    setSettings((prev) => ({
+      ...prev,
+      uiCopy: {
+        ...prev.uiCopy,
+        deletedDesktopIds: (prev.uiCopy.deletedDesktopIds ?? []).filter((d) => d !== id),
+      },
+    }));
+    setSuccessMsg(
+      `Restored "${restored?.label ?? id}" to the desktop list. Click "Save Changes" to persist.`
+    );
   };
 
   const reorderIcon = (index: number, delta: -1 | 1) => {
@@ -289,6 +382,101 @@ export default function AdminDesktopMapPage() {
     });
   };
 
+  const handleAddDockIcon = (item: CustomDockItem, insertPositionInGroup: number) => {
+    setSettings((prev) => {
+      const nextCustomItems = [...(prev.dockConfig.customItems ?? []), item];
+      const nextOrder = [...prev.dockConfig.order];
+      const tempConfig: DockConfig = {
+        ...prev.dockConfig,
+        customItems: nextCustomItems,
+      };
+      const groupIndices = nextOrder
+        .map((id, idx) => ({ id, idx, group: resolveDockItemMeta(id, tempConfig)?.group }))
+        .filter((entry) => entry.group === item.group)
+        .map((entry) => entry.idx);
+
+      if (groupIndices.length === 0) {
+        nextOrder.push(item.id);
+      } else if (insertPositionInGroup <= 0) {
+        nextOrder.splice(groupIndices[0], 0, item.id);
+      } else if (insertPositionInGroup >= groupIndices.length) {
+        nextOrder.splice(groupIndices[groupIndices.length - 1] + 1, 0, item.id);
+      } else {
+        nextOrder.splice(groupIndices[insertPositionInGroup], 0, item.id);
+      }
+
+      return {
+        ...prev,
+        dockConfig: {
+          ...prev.dockConfig,
+          customItems: nextCustomItems,
+          order: nextOrder,
+        },
+      };
+    });
+    setShowAddDockModal(false);
+    setSuccessMsg(`Added "${item.label}" to the Dock. Click "Save Changes" to persist.`);
+  };
+
+  const handleDeleteDockIcon = (dockId: string) => {
+    const meta = resolveDockItemMeta(dockId, settings.dockConfig);
+    setSettings((prev) => {
+      const nextOverrides = { ...(prev.dockConfig.overrides ?? {}) };
+      delete nextOverrides[dockId];
+      const isCustom = Boolean(prev.dockConfig.customItems?.some((c) => c.id === dockId));
+
+      if (isCustom) {
+        return {
+          ...prev,
+          dockConfig: {
+            ...prev.dockConfig,
+            customItems: (prev.dockConfig.customItems ?? []).filter((c) => c.id !== dockId),
+            order: prev.dockConfig.order.filter((id) => id !== dockId),
+            hiddenIds: prev.dockConfig.hiddenIds.filter((id) => id !== dockId),
+            overrides: nextOverrides,
+          },
+        };
+      }
+
+      const nextDeleted = Array.from(new Set([...(prev.dockConfig.deletedIds ?? []), dockId]));
+      return {
+        ...prev,
+        dockConfig: {
+          ...prev.dockConfig,
+          deletedIds: nextDeleted,
+          order: prev.dockConfig.order.filter((id) => id !== dockId),
+          hiddenIds: prev.dockConfig.hiddenIds.filter((id) => id !== dockId),
+          overrides: nextOverrides,
+        },
+      };
+    });
+    setConfirmDeleteDockId(null);
+    setSuccessMsg(
+      meta?.isCustom
+        ? `Deleted custom Dock icon "${meta.label}". Click "Save Changes" to persist.`
+        : `Removed "${meta?.label ?? dockId}" from the Dock (underlying window & content preserved). Click "Save Changes" to persist.`
+    );
+  };
+
+  const handleRestoreDeletedDockIcon = (dockId: string) => {
+    const meta = resolveDockItemMeta(dockId, settings.dockConfig);
+    setSettings((prev) => {
+      const nextDeleted = (prev.dockConfig.deletedIds ?? []).filter((id) => id !== dockId);
+      const nextOrder = prev.dockConfig.order.includes(dockId)
+        ? prev.dockConfig.order
+        : [...prev.dockConfig.order, dockId];
+      return {
+        ...prev,
+        dockConfig: {
+          ...prev.dockConfig,
+          deletedIds: nextDeleted,
+          order: nextOrder,
+        },
+      };
+    });
+    setSuccessMsg(`Restored "${meta?.label ?? dockId}" to the Dock. Click "Save Changes" to persist.`);
+  };
+
   const handleUploadDockImage = async (dockId: string, file: File) => {
     setUploadingDockId(dockId);
     setErrorMsg(null);
@@ -339,6 +527,7 @@ export default function AdminDesktopMapPage() {
         }
       }
       const sanitizedDockConfig: DockConfig = normalizeDockConfig(settings.dockConfig);
+      const sanitizedUiCopy = normalizeUiCopy(settings.uiCopy);
 
       const payload = {
         id: 'default',
@@ -347,7 +536,7 @@ export default function AdminDesktopMapPage() {
         accent_color: settings.accentColor,
         icon_overrides: sanitizedOverrides,
         dock_config: sanitizedDockConfig,
-        ui_copy: settings.uiCopy,
+        ui_copy: sanitizedUiCopy,
         updated_at: new Date().toISOString(),
       };
 
@@ -365,8 +554,9 @@ export default function AdminDesktopMapPage() {
         ...prev,
         iconOverrides: sanitizedOverrides,
         dockConfig: sanitizedDockConfig,
+        uiCopy: sanitizedUiCopy,
       }));
-      setSuccessMsg('Home-Screen and Dock icon customizations saved successfully!');
+      setSuccessMsg('Icon sizes, Home-Screen icons, and Dock configuration saved successfully!');
     } catch (err: any) {
       setErrorMsg(err?.message || 'Failed to save desktop & dock icon settings.');
     } finally {
@@ -445,6 +635,135 @@ export default function AdminDesktopMapPage() {
         </div>
       ) : (
         <>
+          {/* Icon Size Management */}
+          <section className="border border-[#D8D8D5] dark:border-[#333333] bg-white dark:bg-[#181818] p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-xs font-mono font-bold uppercase tracking-widest text-[#111111] dark:text-[#F5F5F2] flex items-center gap-2">
+                  <SlidersHorizontal className="w-4 h-4" />
+                  <span>Icon Size Management</span>
+                </h2>
+                <p className="text-[11px] text-[#666666] dark:text-[#A8A8A8] mt-0.5">
+                  Independently adjust Home-Screen and Dock icon sizes with live preview. Mobile viewports clamp maximum sizes automatically to prevent overlap.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={resetIconSizesToDefault}
+                className="inline-flex items-center gap-1.5 border border-[#D8D8D5] dark:border-[#333333] px-3 py-1.5 text-[11px] font-mono hover:bg-[#F5F5F2] dark:hover:bg-[#222222] cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Sizes to Default</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+              <div className="space-y-5">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <label
+                      htmlFor="home-icon-size-slider"
+                      className="uppercase tracking-wider text-[#111111] dark:text-[#F5F5F2] font-semibold"
+                    >
+                      Home-Screen Icon Size
+                    </label>
+                    <span className="px-2 py-0.5 border border-[#D8D8D5] dark:border-[#333333] bg-[#F5F5F2] dark:bg-[#111111] font-bold">
+                      {iconSizes.homeIconSize}px
+                      {iconSizes.homeIconSize === DEFAULT_HOME_ICON_SIZE ? ' (default)' : ''}
+                    </span>
+                  </div>
+                  <input
+                    id="home-icon-size-slider"
+                    type="range"
+                    min={HOME_ICON_SIZE_MIN}
+                    max={HOME_ICON_SIZE_MAX}
+                    step={2}
+                    value={iconSizes.homeIconSize}
+                    onChange={(e) =>
+                      updateIconSizes({ homeIconSize: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#111111] dark:accent-[#F5F5F2] cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] font-mono text-[#666666] dark:text-[#888888]">
+                    <span>{HOME_ICON_SIZE_MIN}px</span>
+                    <span>Default {DEFAULT_HOME_ICON_SIZE}px</span>
+                    <span>{HOME_ICON_SIZE_MAX}px</span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <label
+                      htmlFor="dock-icon-size-slider"
+                      className="uppercase tracking-wider text-[#111111] dark:text-[#F5F5F2] font-semibold"
+                    >
+                      Dock App Icon Size
+                    </label>
+                    <span className="px-2 py-0.5 border border-[#D8D8D5] dark:border-[#333333] bg-[#F5F5F2] dark:bg-[#111111] font-bold">
+                      {iconSizes.dockIconSize}px
+                      {iconSizes.dockIconSize === DEFAULT_DOCK_ICON_SIZE ? ' (default)' : ''}
+                    </span>
+                  </div>
+                  <input
+                    id="dock-icon-size-slider"
+                    type="range"
+                    min={DOCK_ICON_SIZE_MIN}
+                    max={DOCK_ICON_SIZE_MAX}
+                    step={2}
+                    value={iconSizes.dockIconSize}
+                    onChange={(e) =>
+                      updateIconSizes({ dockIconSize: Number(e.target.value) })
+                    }
+                    className="w-full accent-[#111111] dark:accent-[#F5F5F2] cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] font-mono text-[#666666] dark:text-[#888888]">
+                    <span>{DOCK_ICON_SIZE_MIN}px</span>
+                    <span>Default {DEFAULT_DOCK_ICON_SIZE}px</span>
+                    <span>{DOCK_ICON_SIZE_MAX}px</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Side-by-Side Size Preview */}
+              <div className="border border-[#EDEDEA] dark:border-[#2C2C2C] bg-[#FAFAF8] dark:bg-[#121212] p-5 flex flex-wrap items-end justify-around gap-6 min-h-[150px]">
+                <div className="flex flex-col items-center gap-2">
+                  <div className="flex items-center justify-center min-h-[96px]">
+                    <DesktopIconArtwork
+                      variant="career-advisor"
+                      shape="square"
+                      scale={iconSizes.homeIconSize / DEFAULT_HOME_ICON_SIZE}
+                    />
+                  </div>
+                  <span className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#888888]">
+                    Home Icon ({iconSizes.homeIconSize}px)
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-center gap-2">
+                  <div className="flex items-center justify-center min-h-[96px]">
+                    <div className="px-3 py-2 rounded-[16px] bg-white/80 dark:bg-white/15 border border-black/10 dark:border-white/15 flex items-center gap-2 shadow-sm">
+                      {(['app-projects', 'app-about', 'social-github'] as const).map((sampleId) => (
+                        <div
+                          key={sampleId}
+                          style={{
+                            width: `${iconSizes.dockIconSize}px`,
+                            height: `${iconSizes.dockIconSize}px`,
+                          }}
+                          className={`rounded-[10px] overflow-hidden flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] transition-all ${getDockItemSurfaceClass(sampleId, false)}`}
+                        >
+                          <DockIconArtwork dockId={sampleId} alt={sampleId} />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-mono uppercase text-[#666666] dark:text-[#888888]">
+                    Dock ({iconSizes.dockIconSize}px)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <section className="space-y-3">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-xs font-mono font-bold uppercase tracking-widest text-[#111111] dark:text-[#F5F5F2] flex items-center gap-2">
@@ -597,27 +916,28 @@ export default function AdminDesktopMapPage() {
                         >
                           {item.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
-                        {item.isCustom ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteIconId(item.id)}
+                          className="p-1.5 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                          title={
+                            item.isCustom
+                              ? 'Delete custom icon'
+                              : 'Remove built-in icon from desktop (can be restored)'
+                          }
+                          aria-label={`Delete icon ${item.label}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                        {!item.isCustom && hasOverride && (
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteIconId(item.id)}
-                            className="p-1.5 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                            title="Delete custom icon"
-                            aria-label={`Delete custom icon ${item.label}`}
+                            onClick={() => resetIconOverride(item.id)}
+                            className="p-1.5 border border-[#D8D8D5] dark:border-[#333333] text-[#666666] hover:text-[#111111] dark:hover:text-[#F5F5F2] cursor-pointer"
+                            title="Reset icon to default"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <RotateCcw className="w-3.5 h-3.5" />
                           </button>
-                        ) : (
-                          hasOverride && (
-                            <button
-                              type="button"
-                              onClick={() => resetIconOverride(item.id)}
-                              className="p-1.5 border border-[#D8D8D5] dark:border-[#333333] text-[#666666] hover:text-[#111111] dark:hover:text-[#F5F5F2] cursor-pointer"
-                              title="Reset icon to default"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" />
-                            </button>
-                          )
                         )}
                         {!item.isCustom && (
                           <AppLink
@@ -653,10 +973,36 @@ export default function AdminDesktopMapPage() {
                 );
               })}
             </div>
+
+            {/* Restore Deleted Built-In Home-Screen Icons */}
+            {deletedBuiltinDesktopItems.length > 0 && (
+              <div className="border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/20 p-4 space-y-2.5">
+                <div className="text-[10px] font-mono font-bold uppercase tracking-widest text-amber-900 dark:text-amber-200">
+                  Deleted Built-In Home-Screen Icons ({deletedBuiltinDesktopItems.length})
+                </div>
+                <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                  These desktop shortcuts were removed from the Home-Screen only. Underlying projects, credentials, and portfolio records were not deleted and can be restored anytime.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {deletedBuiltinDesktopItems.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleRestoreBuiltinDesktopIcon(item.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-mono border border-amber-400 dark:border-amber-700 bg-white dark:bg-[#181818] text-[#111111] dark:text-[#F5F5F2] hover:border-[#111111] dark:hover:border-[#F5F5F2] cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Restore {item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
 
           <DockIconEditorSection
             dockConfig={settings.dockConfig}
+            dockIconSize={iconSizes.dockIconSize}
             githubUrl={data.personal.github}
             linkedinUrl={data.personal.linkedin}
             saving={saving}
@@ -665,6 +1011,9 @@ export default function AdminDesktopMapPage() {
             onToggleHidden={toggleDockHidden}
             onReorder={reorderDockIcon}
             onResetSingle={resetSingleDockIcon}
+            onRequestAdd={() => setShowAddDockModal(true)}
+            onRequestDelete={(dockId) => setConfirmDeleteDockId(dockId)}
+            onRestoreDeleted={handleRestoreDeletedDockIcon}
             onRequestResetAll={() => setConfirmResetDock(true)}
             onUploadImage={handleUploadDockImage}
             onSaveAll={handleSave}
@@ -748,8 +1097,10 @@ export default function AdminDesktopMapPage() {
                     ...prev,
                     dockConfig: {
                       hiddenIds: [],
+                      deletedIds: [],
                       order: [...DEFAULT_DOCK_ORDER],
                       overrides: {},
+                      customItems: [],
                     },
                   }));
                   setConfirmResetDock(false);
@@ -773,35 +1124,88 @@ export default function AdminDesktopMapPage() {
         />
       )}
 
-      {/* Confirm delete custom Home-Screen icon dialog */}
-      {confirmDeleteIconId && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="bg-white dark:bg-[#181818] border border-[#D8D8D5] dark:border-[#333333] p-6 max-w-sm w-full space-y-4">
-            <h4 className="text-sm font-bold text-[#111111] dark:text-[#F5F5F2]">
-              Delete Custom Home-Screen Icon?
-            </h4>
-            <p className="text-xs text-[#666666] dark:text-[#A8A8A8] leading-relaxed">
-              This removes the custom icon from your desktop list. Click &quot;Save Changes&quot; afterwards to publish the change.
-            </p>
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setConfirmDeleteIconId(null)}
-                className="px-3 py-1.5 text-xs font-mono border border-[#D8D8D5] dark:border-[#333333] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDeleteCustomIcon(confirmDeleteIconId)}
-                className="px-3 py-1.5 text-xs font-mono bg-rose-600 text-white font-bold cursor-pointer"
-              >
-                Delete
-              </button>
+      {/* Add new custom Dock icon modal */}
+      {showAddDockModal && (
+        <AddDockIconModal
+          dockConfig={settings.dockConfig}
+          projects={data.projects.items}
+          dockIconSize={iconSizes.dockIconSize}
+          onClose={() => setShowAddDockModal(false)}
+          onAdd={handleAddDockIcon}
+        />
+      )}
+
+      {/* Confirm delete Home-Screen icon dialog (custom or built-in) */}
+      {confirmDeleteIconId && (() => {
+        const target = desktopItems.find((item) => item.id === confirmDeleteIconId);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs">
+            <div className="bg-white dark:bg-[#181818] border border-[#D8D8D5] dark:border-[#333333] p-6 max-w-sm w-full space-y-4">
+              <h4 className="text-sm font-bold text-[#111111] dark:text-[#F5F5F2]">
+                {target?.isCustom ? 'Delete Custom Home-Screen Icon?' : 'Remove Built-In Icon from Desktop?'}
+              </h4>
+              <p className="text-xs text-[#666666] dark:text-[#A8A8A8] leading-relaxed">
+                {target?.isCustom
+                  ? `This permanently removes "${target.label}" from your desktop configuration.`
+                  : `This removes "${target?.label ?? confirmDeleteIconId}" from the desktop (separate from Hide/Show). Underlying portfolio records, projects, and uploaded assets will NOT be deleted, and you can restore it anytime.`}
+                {' '}Click &quot;Save Changes&quot; afterwards to persist.
+              </p>
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteIconId(null)}
+                  className="px-3 py-1.5 text-xs font-mono border border-[#D8D8D5] dark:border-[#333333] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteHomeIcon(confirmDeleteIconId)}
+                  className="px-3 py-1.5 text-xs font-mono bg-rose-600 text-white font-bold cursor-pointer"
+                >
+                  {target?.isCustom ? 'Delete' : 'Remove Icon'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
+
+      {/* Confirm delete Dock icon dialog (custom or built-in) */}
+      {confirmDeleteDockId && (() => {
+        const meta = resolveDockItemMeta(confirmDeleteDockId, settings.dockConfig);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs">
+            <div className="bg-white dark:bg-[#181818] border border-[#D8D8D5] dark:border-[#333333] p-6 max-w-sm w-full space-y-4">
+              <h4 className="text-sm font-bold text-[#111111] dark:text-[#F5F5F2]">
+                {meta?.isCustom ? 'Delete Custom Dock Icon?' : 'Remove Built-In Dock Icon?'}
+              </h4>
+              <p className="text-xs text-[#666666] dark:text-[#A8A8A8] leading-relaxed">
+                {meta?.isCustom
+                  ? `This removes "${meta.label}" from the Dock.`
+                  : `This removes "${meta?.label ?? confirmDeleteDockId}" from the Dock only. Its underlying portfolio window, project data, and desktop shortcut will NOT be deleted, and you can restore it anytime.`}
+                {' '}Click &quot;Save Changes&quot; afterwards to persist.
+              </p>
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteDockId(null)}
+                  className="px-3 py-1.5 text-xs font-mono border border-[#D8D8D5] dark:border-[#333333] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteDockIcon(confirmDeleteDockId)}
+                  className="px-3 py-1.5 text-xs font-mono bg-rose-600 text-white font-bold cursor-pointer"
+                >
+                  {meta?.isCustom ? 'Delete' : 'Remove from Dock'}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

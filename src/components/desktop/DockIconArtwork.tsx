@@ -194,8 +194,21 @@ export function getDockItemSurfaceClass(dockId: string, hasCustomImage: boolean)
       return 'bg-[#1E88F6]';
     case 'util-tidy':
       return 'bg-gradient-to-b from-[#FFFFFF] to-[#E5E5EA] text-[#18181B]';
-    default:
-      return 'bg-gradient-to-b from-[#FFFFFF] to-[#E5E5EA] text-[#18181B]';
+    default: {
+      const palette = [
+        'bg-gradient-to-b from-[#3B82F6] to-[#1D4ED8] text-white',
+        'bg-gradient-to-b from-[#8B5CF6] to-[#5B21B6] text-white',
+        'bg-gradient-to-b from-[#10B981] to-[#047857] text-white',
+        'bg-gradient-to-b from-[#F59E0B] to-[#B45309] text-white',
+        'bg-gradient-to-b from-[#EC4899] to-[#BE185D] text-white',
+        'bg-gradient-to-b from-[#334155] to-[#0F172A] text-white',
+      ];
+      let hash = 0;
+      for (let i = 0; i < dockId.length; i += 1) {
+        hash = (hash * 31 + dockId.charCodeAt(i)) >>> 0;
+      }
+      return `${palette[hash % palette.length]} font-sans font-extrabold text-[14px] tracking-tight border border-white/20`;
+    }
   }
 }
 
@@ -209,7 +222,7 @@ interface DockIconArtworkProps {
 
 /**
  * Shared macOS Dock artwork renderer used by both the live public Dock and the Admin editor preview.
- * Falls back gracefully to built-in vector artwork if a custom image URL fails to load.
+ * Falls back gracefully to built-in vector artwork or custom monogram text if a custom image URL fails to load.
  */
 export const DockIconArtwork: React.FC<DockIconArtworkProps> = ({
   dockId,
@@ -247,13 +260,13 @@ export const DockIconArtwork: React.FC<DockIconArtworkProps> = ({
     case 'stack-n8n':
       return <MacN8nIcon />;
     case 'app-projects':
-      return <FolderOpen className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px]" strokeWidth={2} />;
+      return <FolderOpen className="w-[50%] h-[50%]" strokeWidth={2} />;
     case 'app-about':
-      return <User className="w-[19px] h-[19px] sm:w-[21px] sm:h-[21px]" strokeWidth={2.1} />;
+      return <User className="w-[50%] h-[50%]" strokeWidth={2.1} />;
     case 'app-experience':
-      return <Briefcase className="w-[18px] h-[18px] sm:w-[20px] sm:h-[20px]" strokeWidth={2} />;
+      return <Briefcase className="w-[48%] h-[48%]" strokeWidth={2} />;
     case 'app-credentials':
-      return <Award className="w-[18px] h-[18px] sm:w-[20px] sm:h-[20px]" strokeWidth={2} />;
+      return <Award className="w-[48%] h-[48%]" strokeWidth={2} />;
     case 'social-github':
       return <MacGitHubIcon />;
     case 'social-linkedin':
@@ -261,8 +274,14 @@ export const DockIconArtwork: React.FC<DockIconArtworkProps> = ({
     case 'app-mail':
       return <MacMailIcon />;
     case 'util-tidy':
-      return <RotateCcw className="w-[17px] h-[17px]" strokeWidth={2} />;
-    default:
-      return null;
+      return <RotateCcw className="w-[42%] h-[42%]" strokeWidth={2} />;
+    default: {
+      const labelText = (badgeText || alt.slice(0, 2) || 'AP').trim().slice(0, 4);
+      return (
+        <span className={`leading-none select-none ${labelText.length > 2 ? 'text-[11px]' : 'text-[14px]'} ${className}`}>
+          {labelText}
+        </span>
+      );
+    }
   }
 };

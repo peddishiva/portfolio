@@ -7,7 +7,7 @@ import {
   type DesktopPosition,
   type LaunchOriginRect,
 } from '@/lib/desktopLayout';
-import { DEFAULT_ACCENT_COLOR } from '@/lib/siteSettings';
+import { DEFAULT_ACCENT_COLOR, DEFAULT_HOME_ICON_SIZE } from '@/lib/siteSettings';
 import { DesktopIconArtwork } from './DesktopIconArtwork';
 
 interface DesktopIconProps {
@@ -16,6 +16,7 @@ interface DesktopIconProps {
   active: boolean;
   selected?: boolean;
   accentColor?: string;
+  iconSize?: number;
   mode: 'desktop' | 'mobile';
   href?: string;
   entranceDelayMs?: number;
@@ -30,12 +31,19 @@ const SHAPE_IMAGE_DIMENSIONS: Record<DesktopItem['shape'], string> = {
   portrait: 'w-[68px] h-[88px]',
 };
 
+const SHAPE_IMAGE_PX: Record<DesktopItem['shape'], { w: number; h: number }> = {
+  square: { w: 76, h: 76 },
+  wide: { w: 96, h: 64 },
+  portrait: { w: 68, h: 88 },
+};
+
 export const DesktopIcon: React.FC<DesktopIconProps> = ({
   item,
   position,
   active,
   selected = false,
   accentColor = DEFAULT_ACCENT_COLOR,
+  iconSize = DEFAULT_HOME_ICON_SIZE,
   mode,
   href,
   entranceDelayMs = 0,
@@ -207,6 +215,16 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
         }),
   };
 
+  const effectiveSize = mode === 'mobile' ? Math.min(iconSize, 67) : iconSize;
+  const iconScale = Number((effectiveSize / DEFAULT_HOME_ICON_SIZE).toFixed(4));
+  const customImageStyle =
+    iconScale === 1
+      ? undefined
+      : {
+          width: `${Math.round(SHAPE_IMAGE_PX[item.shape].w * iconScale)}px`,
+          height: `${Math.round(SHAPE_IMAGE_PX[item.shape].h * iconScale)}px`,
+        };
+
   const innerContent = (
     <div
       data-icon-mag="true"
@@ -232,10 +250,11 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
               alt=""
               draggable={false}
               onError={() => setImageFailed(true)}
-              className={`${SHAPE_IMAGE_DIMENSIONS[item.shape]} object-cover rounded-[2px] border border-black/10 bg-white`}
+              style={customImageStyle}
+              className={`${iconScale === 1 ? SHAPE_IMAGE_DIMENSIONS[item.shape] : ''} object-cover rounded-[2px] border border-black/10 bg-white`}
             />
           ) : (
-            <DesktopIconArtwork variant={item.artwork} shape={item.shape} />
+            <DesktopIconArtwork variant={item.artwork} shape={item.shape} scale={iconScale} />
           )}
         </div>
       </div>

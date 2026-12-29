@@ -360,13 +360,14 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     customIdx += 1;
   }
 
+  const deletedSet = new Set<string>(data.settings?.uiCopy?.deletedDesktopIds ?? []);
   merged.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  return merged.filter((item) => !item.hidden);
+  return merged.filter((item) => !deletedSet.has(item.id) && !item.hidden);
 }
 
 /**
- * Returns ALL desktop icons (including hidden ones) with admin overrides applied,
- * preserving display order so the admin Desktop Editor can toggle visibility & reorder.
+ * Returns ALL non-deleted desktop icons (including hidden ones) with admin overrides applied,
+ * preserving display order so the admin Desktop Editor can toggle visibility, reorder, or delete.
  */
 export function buildAllDesktopItemsWithOverrides(data: PortfolioData): DesktopItem[] {
   const withoutFilterData: PortfolioData = {
@@ -390,6 +391,30 @@ export function buildAllDesktopItemsWithOverrides(data: PortfolioData): DesktopI
     hidden: Boolean(overrides[item.id]?.hidden),
     order: typeof overrides[item.id]?.order === 'number' ? overrides[item.id]!.order : idx,
   }));
+}
+
+/**
+ * Returns built-in desktop icons that were permanently deleted from the desktop
+ * so the admin can safely restore them without affecting underlying portfolio records.
+ */
+export function buildDeletedBuiltinDesktopItems(data: PortfolioData): DesktopItem[] {
+  const deletedIds = data.settings?.uiCopy?.deletedDesktopIds ?? [];
+  if (deletedIds.length === 0) return [];
+  const deletedSet = new Set<string>(deletedIds);
+  const fullData: PortfolioData = {
+    ...data,
+    settings: data.settings
+      ? {
+          ...data.settings,
+          iconOverrides: {},
+          uiCopy: {
+            ...data.settings.uiCopy,
+            deletedDesktopIds: [],
+          },
+        }
+      : undefined,
+  };
+  return buildDesktopItems(fullData).filter((item) => deletedSet.has(item.id));
 }
 
 export function buildDefaultPositions(items: DesktopItem[]): Record<string, DesktopPosition> {
