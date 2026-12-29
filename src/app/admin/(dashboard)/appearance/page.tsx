@@ -9,9 +9,11 @@ import {
   DOCK_ITEMS_CATALOG,
   SAFE_ACCENT_PRESETS,
   normalizeSiteSettings,
+  resolveDockItemMeta,
   safeAssetUrl,
 } from '@/lib/siteSettings';
 import type { SiteSettings } from '@/types';
+import { AppLink } from '@/components/NavigationContext';
 import {
   AlertCircle,
   ArrowDown,
@@ -35,7 +37,7 @@ export default function AdminAppearancePage() {
     resumeUrl: undefined,
     accentColor: DEFAULT_ACCENT_COLOR,
     iconOverrides: {},
-    dockConfig: { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER] },
+    dockConfig: { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER], overrides: {} },
     uiCopy: {},
   });
   const [focusText, setFocusText] = useState('');
@@ -481,25 +483,38 @@ export default function AdminAppearancePage() {
               Reorder or hide Dock shortcuts within their macOS Dock group (Stack, Apps, Social, Utility).
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              setSettings((prev) => ({
-                ...prev,
-                dockConfig: { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER] },
-              }))
-            }
-            className="inline-flex items-center gap-1 text-[10px] font-mono border border-[#D8D8D5] dark:border-[#333333] px-2.5 py-1.5 cursor-pointer"
-          >
-            <RotateCcw className="w-3 h-3" />
-            Reset Dock Order
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <AppLink
+              href="/admin/desktop#dock-icons"
+              className="inline-flex items-center gap-1 text-[10px] font-mono border border-[#111111] dark:border-[#F5F5F2] px-2.5 py-1.5 font-bold hover:opacity-80"
+            >
+              <span>Edit Labels, Images &amp; Links</span>
+            </AppLink>
+            <button
+              type="button"
+              onClick={() =>
+                setSettings((prev) => ({
+                  ...prev,
+                  dockConfig: {
+                    hiddenIds: [],
+                    order: [...DEFAULT_DOCK_ORDER],
+                    overrides: prev.dockConfig.overrides ?? {},
+                  },
+                }))
+              }
+              className="inline-flex items-center gap-1 text-[10px] font-mono border border-[#D8D8D5] dark:border-[#333333] px-2.5 py-1.5 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reset Dock Order
+            </button>
+          </div>
         </div>
 
         <div className="border border-[#D8D8D5] dark:border-[#333333] divide-y divide-[#D8D8D5] dark:divide-[#333333]">
           {settings.dockConfig.order.map((dockId, idx) => {
             const meta = catalogById.get(dockId);
             if (!meta) return null;
+            const resolved = resolveDockItemMeta(dockId, settings.dockConfig);
             const hidden = settings.dockConfig.hiddenIds.includes(dockId);
             return (
               <div
@@ -512,11 +527,11 @@ export default function AdminAppearancePage() {
                   </span>
                   <div className="min-w-0">
                     <div className={`font-bold truncate ${hidden ? 'opacity-45 line-through' : ''}`}>
-                      {meta.label}
+                      {resolved?.label ?? meta.label}
                     </div>
                     <div className="font-mono text-[10px] uppercase text-[#666666] dark:text-[#888888]">
                       Group: {meta.group}
-                      {meta.hideOnMobileDefault ? ' · Hidden on narrow mobile' : ''}
+                      {resolved?.hideOnMobile ? ' · Hidden on narrow mobile' : ''}
                     </div>
                   </div>
                 </div>

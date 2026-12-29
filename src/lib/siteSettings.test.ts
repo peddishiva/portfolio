@@ -7,7 +7,9 @@ import {
   getOrderedVisibleDockIds,
   normalizeDockConfig,
   normalizeSiteSettings,
+  resolveDockItemMeta,
   safeAssetUrl,
+  safeExternalHttpUrl,
   sanitizeAccentColor,
 } from './siteSettings';
 import { portfolioData } from '../data/portfolioData';
@@ -133,3 +135,58 @@ test('resizeWindowState and clampAllWindowsToViewport keep windows inside viewpo
   assert.ok(shrunk[0].width <= 768 - 32);
   assert.ok(shrunk[0].height <= 640 - 116);
 });
+
+test('safeExternalHttpUrl allows only http(s) URLs and rejects relative or dangerous schemes', () => {
+  assert.equal(safeExternalHttpUrl('https://github.com/example', ''), 'https://github.com/example');
+  assert.equal(safeExternalHttpUrl('http://example.com', ''), 'http://example.com/');
+  assert.equal(safeExternalHttpUrl('/assets/local.png', 'fallback'), 'fallback');
+  assert.equal(safeExternalHttpUrl('javascript:alert(1)', 'fallback'), 'fallback');
+  assert.equal(safeExternalHttpUrl('data:text/html,hi', ''), '');
+});
+
+test('normalizeDockConfig and resolveDockItemMeta sanitize and resolve full dock icon overrides', () => {
+  const cfg = normalizeDockConfig({
+    hiddenIds: ['util-tidy'],
+    order: ['app-about', 'app-projects'],
+    overrides: {
+      'stack-py': {
+        label: '  Python AI  ',
+        badgeText: 'PY3!',
+        imageUrl: 'https://cdn.example.com/py.png',
+        href: 'https://ignored.example.com',
+        hideOnMobile: false,
+      },
+      'social-github': {
+        label: 'My GitHub',
+        href: 'https://github.com/custom-user',
+        badgeText: 'GH',
+        imageUrl: 'javascript:alert(1)',
+      },
+      'unknown-dock-id': {
+        label: 'Invalid',
+      },
+    },
+  });
+
+  assert.equal(cfg.overrides?.['unknown-dock-id'], undefined);
+  assert.equal(cfg.overrides?.['stack-py']?.badgeText, 'PY3!');
+  assert.equal(cfg.overrides?.['stack-py']?.href, undefined);
+  assert.equal(cfg.overrides?.['social-github']?.badgeText, undefined);
+  assert.equal(cfg.overrides?.['social-github']?.imageUrl, undefined);
+
+  const pyMeta = resolveDockItemMeta('stack-py', cfg);
+  assert.equal(pyMeta?.label, 'Python AI');
+  assert.equal(pyMeta?.badgeText, 'PY3!');
+  assert.equal(pyMeta?.imageUrl, 'https://cdn.example.com/py.png');
+  assert.equal(pyMeta?.hideOnMobile, false);
+  assert.equal(pyMeta?.hidden, false);
+
+  const ghMeta = resolveDockItemMeta('social-github', cfg, 'https://github.com/default-user');
+  assert.equal(ghMeta?.label, 'My GitHub');
+  assert.equal(ghMeta?.href, 'https://github.com/custom-user');
+
+  const tidyMeta = resolveDockItemMeta('util-tidy', cfg);
+  assert.equal(tidyMeta?.hidden, true);
+  assert.equal(tidyMeta?.hideOnMobile, true);
+});
+

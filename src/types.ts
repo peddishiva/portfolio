@@ -215,9 +215,18 @@ export interface DesktopIconOverride {
   imageUrl?: string;
 }
 
+export interface DockIconOverride {
+  label?: string;
+  badgeText?: string;
+  imageUrl?: string;
+  href?: string;
+  hideOnMobile?: boolean;
+}
+
 export interface DockConfig {
   hiddenIds: string[];
   order: string[];
+  overrides?: Record<string, DockIconOverride>;
 }
 
 export interface SiteUiCopy {

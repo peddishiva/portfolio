@@ -1,4 +1,10 @@
-import type { DesktopIconOverride, DockConfig, SiteSettings, SiteUiCopy } from '../types';
+import type {
+  DesktopIconOverride,
+  DockConfig,
+  DockIconOverride,
+  SiteSettings,
+  SiteUiCopy,
+} from '../types';
 
 export const DEFAULT_WALLPAPER_URL = '/assets/aistudio/left_view_a3c56bf9.png';
 
@@ -19,25 +25,114 @@ export interface DockCatalogItem {
   label: string;
   group: 'stack' | 'apps' | 'social' | 'utility';
   hideOnMobileDefault?: boolean;
+  defaultBadgeText?: string;
+  supportsHrefOverride?: boolean;
+  actionLabel: string;
+  editorHref?: string;
 }
 
 export const DOCK_ITEMS_CATALOG: DockCatalogItem[] = [
-  { id: 'stack-py', label: 'Python & AI Core (Py)', group: 'stack', hideOnMobileDefault: true },
-  { id: 'stack-nl', label: 'NLP & Applied AI (Nl)', group: 'stack', hideOnMobileDefault: true },
-  { id: 'stack-fs', label: 'Full-Stack & APIs (Fs)', group: 'stack', hideOnMobileDefault: true },
-  { id: 'stack-n8n', label: 'Automation & n8n', group: 'stack', hideOnMobileDefault: true },
-  { id: 'app-projects', label: 'Projects', group: 'apps' },
-  { id: 'app-about', label: 'About Me', group: 'apps' },
-  { id: 'app-experience', label: 'Experience', group: 'apps' },
-  { id: 'app-credentials', label: 'Credentials', group: 'apps' },
-  { id: 'social-github', label: 'GitHub', group: 'social' },
-  { id: 'social-linkedin', label: 'LinkedIn', group: 'social', hideOnMobileDefault: true },
-  { id: 'app-mail', label: 'Mail Me', group: 'social' },
-  { id: 'util-tidy', label: 'Tidy Desktop', group: 'utility', hideOnMobileDefault: true },
+  {
+    id: 'stack-py',
+    label: 'Python & AI Core',
+    group: 'stack',
+    hideOnMobileDefault: true,
+    defaultBadgeText: 'Py',
+    actionLabel: 'Opens Tech Stack (Category 1)',
+    editorHref: '/admin/skills',
+  },
+  {
+    id: 'stack-nl',
+    label: 'NLP & Applied AI',
+    group: 'stack',
+    hideOnMobileDefault: true,
+    defaultBadgeText: 'Nl',
+    actionLabel: 'Opens Tech Stack (Category 2)',
+    editorHref: '/admin/skills',
+  },
+  {
+    id: 'stack-fs',
+    label: 'Full-Stack & APIs',
+    group: 'stack',
+    hideOnMobileDefault: true,
+    defaultBadgeText: 'Fs',
+    actionLabel: 'Opens Tech Stack (Category 3)',
+    editorHref: '/admin/skills',
+  },
+  {
+    id: 'stack-n8n',
+    label: 'Automation & n8n',
+    group: 'stack',
+    hideOnMobileDefault: true,
+    actionLabel: 'Opens Tech Stack (Category 4)',
+    editorHref: '/admin/skills',
+  },
+  {
+    id: 'app-projects',
+    label: 'Projects',
+    group: 'apps',
+    actionLabel: 'Opens Projects Window',
+    editorHref: '/admin/projects',
+  },
+  {
+    id: 'app-about',
+    label: 'About Me',
+    group: 'apps',
+    actionLabel: 'Opens About Me Window',
+    editorHref: '/admin/profile',
+  },
+  {
+    id: 'app-experience',
+    label: 'Experience',
+    group: 'apps',
+    actionLabel: 'Opens Experience Window',
+    editorHref: '/admin/experience',
+  },
+  {
+    id: 'app-credentials',
+    label: 'Credentials',
+    group: 'apps',
+    actionLabel: 'Opens Credentials Window',
+    editorHref: '/admin/certifications',
+  },
+  {
+    id: 'social-github',
+    label: 'GitHub',
+    group: 'social',
+    supportsHrefOverride: true,
+    actionLabel: 'External Link (Profile GitHub URL)',
+    editorHref: '/admin/profile',
+  },
+  {
+    id: 'social-linkedin',
+    label: 'LinkedIn',
+    group: 'social',
+    hideOnMobileDefault: true,
+    supportsHrefOverride: true,
+    actionLabel: 'External Link (Profile LinkedIn URL)',
+    editorHref: '/admin/profile',
+  },
+  {
+    id: 'app-mail',
+    label: 'Mail Me',
+    group: 'social',
+    actionLabel: 'Opens Get In Touch Window',
+    editorHref: '/admin/profile',
+  },
+  {
+    id: 'util-tidy',
+    label: 'Tidy Desktop',
+    group: 'utility',
+    hideOnMobileDefault: true,
+    actionLabel: 'Resets dragged Home-Screen icons',
+  },
 ];
 
 export const DEFAULT_DOCK_ORDER: string[] = DOCK_ITEMS_CATALOG.map((item) => item.id);
 const VALID_DOCK_ID_SET = new Set<string>(DEFAULT_DOCK_ORDER);
+const DOCK_CATALOG_MAP = new Map<string, DockCatalogItem>(
+  DOCK_ITEMS_CATALOG.map((item) => [item.id, item])
+);
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   wallpaperUrl: DEFAULT_WALLPAPER_URL,
@@ -47,6 +142,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   dockConfig: {
     hiddenIds: [],
     order: [...DEFAULT_DOCK_ORDER],
+    overrides: {},
   },
   uiCopy: {},
 };
@@ -64,6 +160,24 @@ export function safeAssetUrl(raw: unknown, fallback = ''): string {
     return trimmed;
   }
 
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Validates external navigation URLs (e.g. GitHub/LinkedIn dock links): allows only http(s):// URLs.
+ */
+export function safeExternalHttpUrl(raw: unknown, fallback = ''): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
@@ -122,9 +236,41 @@ export function normalizeIconOverrides(raw: unknown): Record<string, DesktopIcon
   return result;
 }
 
+export function normalizeDockOverrides(raw: unknown): Record<string, DockIconOverride> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, DockIconOverride> = {};
+
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const safeKey = key.trim();
+    if (!VALID_DOCK_ID_SET.has(safeKey)) continue;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+
+    const meta = DOCK_CATALOG_MAP.get(safeKey);
+    const v = value as Record<string, unknown>;
+    const override: DockIconOverride = {};
+
+    const label = sanitizeText(v.label, 42);
+    const badgeText = meta?.defaultBadgeText ? sanitizeText(v.badgeText, 4) : undefined;
+    const imageUrl = safeAssetUrl(v.imageUrl, '');
+    const href = meta?.supportsHrefOverride ? safeExternalHttpUrl(v.href, '') : '';
+
+    if (label) override.label = label;
+    if (badgeText) override.badgeText = badgeText;
+    if (imageUrl) override.imageUrl = imageUrl;
+    if (href) override.href = href;
+    if (typeof v.hideOnMobile === 'boolean') override.hideOnMobile = v.hideOnMobile;
+
+    if (Object.keys(override).length > 0) {
+      result[safeKey] = override;
+    }
+  }
+
+  return result;
+}
+
 export function normalizeDockConfig(raw: unknown): DockConfig {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER] };
+    return { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER], overrides: {} };
   }
   const obj = raw as Record<string, unknown>;
 
@@ -153,9 +299,12 @@ export function normalizeDockConfig(raw: unknown): DockConfig {
     if (!mergedOrder.includes(id)) mergedOrder.push(id);
   }
 
+  const overrides = normalizeDockOverrides(obj.overrides);
+
   return {
     hiddenIds,
     order: mergedOrder,
+    overrides,
   };
 }
 
@@ -196,7 +345,7 @@ export function normalizeSiteSettings(raw: unknown): SiteSettings {
     return {
       ...DEFAULT_SITE_SETTINGS,
       iconOverrides: {},
-      dockConfig: { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER] },
+      dockConfig: { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER], overrides: {} },
       uiCopy: {},
     };
   }
@@ -228,4 +377,57 @@ export function getOrderedVisibleDockIds(
   const normalized = normalizeDockConfig(dockConfig ?? null);
   const hiddenSet = new Set(normalized.hiddenIds);
   return normalized.order.filter((id) => !hiddenSet.has(id));
+}
+
+export interface ResolvedDockItemMeta {
+  id: string;
+  label: string;
+  badgeText?: string;
+  imageUrl?: string;
+  href?: string;
+  hideOnMobile: boolean;
+  hidden: boolean;
+  group: DockCatalogItem['group'];
+  actionLabel: string;
+  editorHref?: string;
+  supportsHrefOverride: boolean;
+  defaultBadgeText?: string;
+}
+
+export function resolveDockItemMeta(
+  dockId: string,
+  dockConfig?: DockConfig | null,
+  fallbackHref?: string
+): ResolvedDockItemMeta | null {
+  const meta = DOCK_CATALOG_MAP.get(dockId);
+  if (!meta) return null;
+  const ov = dockConfig?.overrides?.[dockId];
+  const label = sanitizeText(ov?.label, 42) ?? meta.label;
+  const badgeText = meta.defaultBadgeText
+    ? sanitizeText(ov?.badgeText, 4) ?? meta.defaultBadgeText
+    : undefined;
+  const imageUrl = safeAssetUrl(ov?.imageUrl, '') || undefined;
+  const href = meta.supportsHrefOverride
+    ? safeExternalHttpUrl(ov?.href, '') || safeExternalHttpUrl(fallbackHref, '') || undefined
+    : undefined;
+  const hideOnMobile =
+    typeof ov?.hideOnMobile === 'boolean'
+      ? ov.hideOnMobile
+      : Boolean(meta.hideOnMobileDefault);
+  const hidden = Boolean(dockConfig?.hiddenIds?.includes(dockId));
+
+  return {
+    id: meta.id,
+    label,
+    badgeText,
+    imageUrl,
+    href,
+    hideOnMobile,
+    hidden,
+    group: meta.group,
+    actionLabel: meta.actionLabel,
+    editorHref: meta.editorHref,
+    supportsHrefOverride: Boolean(meta.supportsHrefOverride),
+    defaultBadgeText: meta.defaultBadgeText,
+  };
 }

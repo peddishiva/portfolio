@@ -12,12 +12,22 @@ import {
   DEFAULT_ACCENT_COLOR,
   DEFAULT_DOCK_ORDER,
   DEFAULT_WALLPAPER_URL,
+  normalizeDockConfig,
   normalizeSiteSettings,
+  resolveDockItemMeta,
   safeAssetUrl,
+  safeExternalHttpUrl,
 } from '@/lib/siteSettings';
-import type { DesktopIconOverride, PortfolioData, SiteSettings } from '@/types';
+import type {
+  DesktopIconOverride,
+  DockConfig,
+  DockIconOverride,
+  PortfolioData,
+  SiteSettings,
+} from '@/types';
 import { AppLink } from '@/components/NavigationContext';
 import { DesktopIconArtwork } from '@/components/desktop/DesktopIconArtwork';
+import { DockIconEditorSection } from '@/components/admin/DockIconEditorSection';
 import {
   AlertCircle,
   ArrowDown,
@@ -71,15 +81,17 @@ export default function AdminDesktopMapPage() {
     wallpaperUrl: DEFAULT_WALLPAPER_URL,
     accentColor: DEFAULT_ACCENT_COLOR,
     iconOverrides: {},
-    dockConfig: { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER] },
+    dockConfig: { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER], overrides: {} },
     uiCopy: {},
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingIconId, setUploadingIconId] = useState<string | null>(null);
+  const [uploadingDockId, setUploadingDockId] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [confirmResetDock, setConfirmResetDock] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -173,6 +185,102 @@ export default function AdminDesktopMapPage() {
     }
   };
 
+  const updateDockOverride = (dockId: string, patch: Partial<DockIconOverride>) => {
+    setSettings((prev) => {
+      const existingOverrides = prev.dockConfig.overrides ?? {};
+      const existing = existingOverrides[dockId] ?? {};
+      const next: DockIconOverride = { ...existing, ...patch };
+      if (next.label !== undefined && !next.label.trim()) delete next.label;
+      if (next.badgeText !== undefined && !next.badgeText.trim()) delete next.badgeText;
+      if (next.imageUrl !== undefined && !next.imageUrl.trim()) delete next.imageUrl;
+      if (next.href !== undefined && !next.href.trim()) delete next.href;
+      const nextOverrides = { ...existingOverrides };
+      if (Object.keys(next).length > 0) {
+        nextOverrides[dockId] = next;
+      } else {
+        delete nextOverrides[dockId];
+      }
+      return {
+        ...prev,
+        dockConfig: {
+          ...prev.dockConfig,
+          overrides: nextOverrides,
+        },
+      };
+    });
+  };
+
+  const toggleDockHidden = (dockId: string) => {
+    setSettings((prev) => {
+      const set = new Set(prev.dockConfig.hiddenIds);
+      if (set.has(dockId)) set.delete(dockId);
+      else set.add(dockId);
+      return {
+        ...prev,
+        dockConfig: { ...prev.dockConfig, hiddenIds: Array.from(set) },
+      };
+    });
+  };
+
+  const reorderDockIcon = (dockId: string, delta: -1 | 1) => {
+    setSettings((prev) => {
+      const targetMeta = resolveDockItemMeta(dockId, prev.dockConfig);
+      if (!targetMeta) return prev;
+      const order = [...prev.dockConfig.order];
+      const groupIndices = order
+        .map((id, idx) => ({ id, idx, group: resolveDockItemMeta(id, prev.dockConfig)?.group }))
+        .filter((entry) => entry.group === targetMeta.group)
+        .map((entry) => entry.idx);
+
+      const posInGroup = groupIndices.findIndex((idx) => order[idx] === dockId);
+      const nextPos = posInGroup + delta;
+      if (posInGroup === -1 || nextPos < 0 || nextPos >= groupIndices.length) return prev;
+
+      const idxA = groupIndices[posInGroup];
+      const idxB = groupIndices[nextPos];
+      [order[idxA], order[idxB]] = [order[idxB], order[idxA]];
+      return {
+        ...prev,
+        dockConfig: { ...prev.dockConfig, order },
+      };
+    });
+  };
+
+  const resetSingleDockIcon = (dockId: string) => {
+    setSettings((prev) => {
+      const nextOverrides = { ...(prev.dockConfig.overrides ?? {}) };
+      delete nextOverrides[dockId];
+      return {
+        ...prev,
+        dockConfig: {
+          ...prev.dockConfig,
+          hiddenIds: prev.dockConfig.hiddenIds.filter((id) => id !== dockId),
+          overrides: nextOverrides,
+        },
+      };
+    });
+  };
+
+  const handleUploadDockImage = async (dockId: string, file: File) => {
+    setUploadingDockId(dockId);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('folder', 'icons');
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: form });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body?.error || 'Dock icon upload failed.');
+      updateDockOverride(dockId, { imageUrl: body.url });
+      setSuccessMsg('Custom dock icon uploaded. Click "Save Changes" to publish.');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Dock icon upload failed.');
+    } finally {
+      setUploadingDockId(null);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     setErrorMsg(null);
@@ -198,13 +306,24 @@ export default function AdminDesktopMapPage() {
         if (Object.keys(clean).length > 0) sanitizedOverrides[id] = clean;
       }
 
+      // Validate explicit Dock image/href overrides before normalizing
+      for (const [dockId, ov] of Object.entries(settings.dockConfig.overrides ?? {})) {
+        if (ov.imageUrl?.trim() && !safeAssetUrl(ov.imageUrl, '')) {
+          throw new Error(`Invalid image URL for dock icon "${dockId}". Use /assets/... or https://...`);
+        }
+        if (ov.href?.trim() && !safeExternalHttpUrl(ov.href, '')) {
+          throw new Error(`Invalid link URL for dock icon "${dockId}". Use http:// or https://...`);
+        }
+      }
+      const sanitizedDockConfig: DockConfig = normalizeDockConfig(settings.dockConfig);
+
       const payload = {
         id: 'default',
         wallpaper_url: safeAssetUrl(settings.wallpaperUrl, DEFAULT_WALLPAPER_URL),
         resume_url: settings.resumeUrl ? safeAssetUrl(settings.resumeUrl, '') || null : null,
         accent_color: settings.accentColor,
         icon_overrides: sanitizedOverrides,
-        dock_config: settings.dockConfig,
+        dock_config: sanitizedDockConfig,
         ui_copy: settings.uiCopy,
         updated_at: new Date().toISOString(),
       };
@@ -219,10 +338,14 @@ export default function AdminDesktopMapPage() {
         throw error;
       }
 
-      setSettings((prev) => ({ ...prev, iconOverrides: sanitizedOverrides }));
-      setSuccessMsg('Desktop icon customizations saved successfully!');
+      setSettings((prev) => ({
+        ...prev,
+        iconOverrides: sanitizedOverrides,
+        dockConfig: sanitizedDockConfig,
+      }));
+      setSuccessMsg('Home-Screen and Dock icon customizations saved successfully!');
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Failed to save desktop icon settings.');
+      setErrorMsg(err?.message || 'Failed to save desktop & dock icon settings.');
     } finally {
       setSaving(false);
     }
@@ -246,12 +369,18 @@ export default function AdminDesktopMapPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <a
+            href="#dock-icons"
+            className="inline-flex items-center gap-1.5 border border-[#D8D8D5] dark:border-[#333333] px-3 py-2 text-xs font-mono hover:border-[#111111] dark:hover:border-[#F5F5F2]"
+          >
+            <span>Jump to Dock Icons</span>
+          </a>
           <AppLink
             href="/admin/appearance"
             className="inline-flex items-center gap-1.5 border border-[#D8D8D5] dark:border-[#333333] px-3 py-2 text-xs font-mono hover:border-[#111111] dark:hover:border-[#F5F5F2]"
           >
             <Palette className="w-3.5 h-3.5" />
-            <span>Wallpaper &amp; Dock</span>
+            <span>Wallpaper &amp; Theme</span>
           </AppLink>
           <button
             type="button"
@@ -259,7 +388,7 @@ export default function AdminDesktopMapPage() {
             className="inline-flex items-center gap-1.5 border border-[#D8D8D5] dark:border-[#333333] px-3 py-2 text-xs font-mono hover:bg-[#F5F5F2] dark:hover:bg-[#222222] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset All</span>
+            <span>Reset Desktop</span>
           </button>
           <button
             type="button"
@@ -268,7 +397,7 @@ export default function AdminDesktopMapPage() {
             className="inline-flex items-center gap-2 bg-[#111111] text-[#F5F5F2] dark:bg-[#F5F5F2] dark:text-[#111111] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider hover:opacity-90 disabled:opacity-60 cursor-pointer"
           >
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-            <span>{saving ? 'Saving...' : 'Save Icon Changes'}</span>
+            <span>{saving ? 'Saving...' : 'Save Changes'}</span>
           </button>
         </div>
       </div>
@@ -474,6 +603,21 @@ export default function AdminDesktopMapPage() {
             </div>
           </section>
 
+          <DockIconEditorSection
+            dockConfig={settings.dockConfig}
+            githubUrl={data.personal.github}
+            linkedinUrl={data.personal.linkedin}
+            saving={saving}
+            uploadingDockId={uploadingDockId}
+            onUpdateOverride={updateDockOverride}
+            onToggleHidden={toggleDockHidden}
+            onReorder={reorderDockIcon}
+            onResetSingle={resetSingleDockIcon}
+            onRequestResetAll={() => setConfirmResetDock(true)}
+            onUploadImage={handleUploadDockImage}
+            onSaveAll={handleSave}
+          />
+
           {/* Direct Action Links Summary */}
           <section className="border border-[#D8D8D5] dark:border-[#333333] bg-white dark:bg-[#181818] p-5 space-y-2 text-xs">
             <div className="text-[10px] font-mono uppercase tracking-widest text-[#666666] dark:text-[#A8A8A8]">
@@ -498,10 +642,10 @@ export default function AdminDesktopMapPage() {
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs">
           <div className="bg-white dark:bg-[#181818] border border-[#D8D8D5] dark:border-[#333333] p-6 max-w-sm w-full space-y-4">
             <h4 className="text-sm font-bold text-[#111111] dark:text-[#F5F5F2]">
-              Reset All Desktop Icon Customizations?
+              Reset All Home-Screen Icon Customizations?
             </h4>
             <p className="text-xs text-[#666666] dark:text-[#A8A8A8] leading-relaxed">
-              This clears custom icon labels, thumbnails, order, and hidden flags back to defaults. Click &quot;Save Icon Changes&quot; afterwards to persist.
+              This clears custom icon labels, thumbnails, order, and hidden flags back to defaults. Click &quot;Save Changes&quot; afterwards to persist.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
@@ -516,11 +660,52 @@ export default function AdminDesktopMapPage() {
                 onClick={() => {
                   setSettings((prev) => ({ ...prev, iconOverrides: {} }));
                   setConfirmResetAll(false);
-                  setSuccessMsg('Cleared all icon overrides locally. Click "Save Icon Changes" to publish.');
+                  setSuccessMsg('Cleared Home-Screen icon overrides locally. Click "Save Changes" to publish.');
                 }}
                 className="px-3 py-1.5 text-xs font-mono bg-[#111111] text-white dark:bg-[#F5F5F2] dark:text-[#111111] font-bold cursor-pointer"
               >
                 Reset
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm reset all dock icon overrides dialog */}
+      {confirmResetDock && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="bg-white dark:bg-[#181818] border border-[#D8D8D5] dark:border-[#333333] p-6 max-w-sm w-full space-y-4">
+            <h4 className="text-sm font-bold text-[#111111] dark:text-[#F5F5F2]">
+              Reset All Dock App Icons?
+            </h4>
+            <p className="text-xs text-[#666666] dark:text-[#A8A8A8] leading-relaxed">
+              This restores default Dock icon artwork, labels, order, mobile visibility, links, and hidden flags. Click &quot;Save Changes&quot; afterwards to persist.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmResetDock(false)}
+                className="px-3 py-1.5 text-xs font-mono border border-[#D8D8D5] dark:border-[#333333] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSettings((prev) => ({
+                    ...prev,
+                    dockConfig: {
+                      hiddenIds: [],
+                      order: [...DEFAULT_DOCK_ORDER],
+                      overrides: {},
+                    },
+                  }));
+                  setConfirmResetDock(false);
+                  setSuccessMsg('Cleared Dock icon overrides locally. Click "Save Changes" to publish.');
+                }}
+                className="px-3 py-1.5 text-xs font-mono bg-[#111111] text-white dark:bg-[#F5F5F2] dark:text-[#111111] font-bold cursor-pointer"
+              >
+                Reset Dock
               </button>
             </div>
           </div>
