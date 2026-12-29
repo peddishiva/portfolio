@@ -13,6 +13,7 @@ import {
   DEFAULT_DOCK_ORDER,
   DEFAULT_WALLPAPER_URL,
   normalizeDockConfig,
+  normalizeIconOverrides,
   normalizeSiteSettings,
   resolveDockItemMeta,
   safeAssetUrl,
@@ -28,6 +29,7 @@ import type {
 import { AppLink } from '@/components/NavigationContext';
 import { DesktopIconArtwork } from '@/components/desktop/DesktopIconArtwork';
 import { DockIconEditorSection } from '@/components/admin/DockIconEditorSection';
+import { AddHomeIconModal } from '@/components/admin/AddHomeIconModal';
 import {
   AlertCircle,
   ArrowDown,
@@ -42,8 +44,10 @@ import {
   Mail,
   Monitor,
   Palette,
+  Plus,
   RotateCcw,
   Save,
+  Trash2,
   Upload,
 } from 'lucide-react';
 
@@ -92,6 +96,8 @@ export default function AdminDesktopMapPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const [confirmResetDock, setConfirmResetDock] = useState(false);
+  const [showAddIconModal, setShowAddIconModal] = useState(false);
+  const [confirmDeleteIconId, setConfirmDeleteIconId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -149,6 +155,28 @@ export default function AdminDesktopMapPage() {
       delete copy[id];
       return { ...prev, iconOverrides: copy };
     });
+  };
+
+  const handleAddCustomIcon = (id: string, override: DesktopIconOverride) => {
+    setSettings((prev) => ({
+      ...prev,
+      iconOverrides: {
+        ...prev.iconOverrides,
+        [id]: override,
+      },
+    }));
+    setShowAddIconModal(false);
+    setSuccessMsg(`Added "${override.label}" to Home-Screen Icons. Click "Save Changes" to publish it on the desktop.`);
+  };
+
+  const handleDeleteCustomIcon = (id: string) => {
+    setSettings((prev) => {
+      const copy = { ...prev.iconOverrides };
+      delete copy[id];
+      return { ...prev, iconOverrides: copy };
+    });
+    setConfirmDeleteIconId(null);
+    setSuccessMsg('Custom icon removed locally. Click "Save Changes" to publish.');
   };
 
   const reorderIcon = (index: number, delta: -1 | 1) => {
@@ -289,22 +317,17 @@ export default function AdminDesktopMapPage() {
       const supabase = createClient();
       if (!supabase) throw new Error('Supabase is not configured.');
 
-      const sanitizedOverrides: Record<string, DesktopIconOverride> = {};
       for (const [id, ov] of Object.entries(settings.iconOverrides)) {
-        const clean: DesktopIconOverride = {};
-        if (ov.label?.trim()) clean.label = ov.label.trim().slice(0, 42);
-        if (ov.subtitle?.trim()) clean.subtitle = ov.subtitle.trim().slice(0, 48);
-        if (typeof ov.hidden === 'boolean' && ov.hidden) clean.hidden = true;
-        if (typeof ov.order === 'number') clean.order = ov.order;
-        if (ov.imageUrl?.trim()) {
-          const safeUrl = safeAssetUrl(ov.imageUrl, '');
-          if (!safeUrl) {
-            throw new Error(`Invalid image URL for icon "${id}". Use /assets/... or https://...`);
-          }
-          clean.imageUrl = safeUrl;
+        if (ov.imageUrl?.trim() && !safeAssetUrl(ov.imageUrl, '')) {
+          throw new Error(`Invalid image URL for icon "${id}". Use /assets/... or https://...`);
         }
-        if (Object.keys(clean).length > 0) sanitizedOverrides[id] = clean;
+        if (ov.isCustom && ov.targetType === 'external' && !safeExternalHttpUrl(ov.href, '')) {
+          throw new Error(`Invalid external URL for custom icon "${ov.label || id}". Use http:// or https://...`);
+        }
       }
+      const sanitizedOverrides: Record<string, DesktopIconOverride> = normalizeIconOverrides(
+        settings.iconOverrides
+      );
 
       // Validate explicit Dock image/href overrides before normalizing
       for (const [dockId, ov] of Object.entries(settings.dockConfig.overrides ?? {})) {
@@ -428,10 +451,20 @@ export default function AdminDesktopMapPage() {
                 <LayoutGrid className="w-4 h-4" />
                 <span>Home-Screen Icons ({desktopItems.length})</span>
               </h2>
-              <AppLink href="/" className="inline-flex items-center gap-1 text-[11px] font-mono underline">
-                <span>Preview Live Desktop</span>
-                <ExternalLink className="w-3 h-3" />
-              </AppLink>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAddIconModal(true)}
+                  className="inline-flex items-center gap-1.5 border border-[#111111] dark:border-[#F5F5F2] px-3 py-1.5 text-[11px] font-mono font-bold uppercase tracking-wider hover:bg-[#111111] hover:text-white dark:hover:bg-[#F5F5F2] dark:hover:text-[#111111] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Home-Screen Icon</span>
+                </button>
+                <AppLink href="/" className="inline-flex items-center gap-1 text-[11px] font-mono underline">
+                  <span>Preview Live Desktop</span>
+                  <ExternalLink className="w-3 h-3" />
+                </AppLink>
+              </div>
             </div>
 
             <div className="border border-[#D8D8D5] dark:border-[#333333] bg-white dark:bg-[#181818] divide-y divide-[#D8D8D5] dark:divide-[#333333]">
@@ -564,33 +597,52 @@ export default function AdminDesktopMapPage() {
                         >
                           {item.hidden ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                         </button>
-                        {hasOverride && (
+                        {item.isCustom ? (
                           <button
                             type="button"
-                            onClick={() => resetIconOverride(item.id)}
-                            className="p-1.5 border border-[#D8D8D5] dark:border-[#333333] text-[#666666] hover:text-[#111111] dark:hover:text-[#F5F5F2] cursor-pointer"
-                            title="Reset icon to default"
+                            onClick={() => setConfirmDeleteIconId(item.id)}
+                            className="p-1.5 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                            title="Delete custom icon"
+                            aria-label={`Delete custom icon ${item.label}`}
                           >
-                            <RotateCcw className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
+                        ) : (
+                          hasOverride && (
+                            <button
+                              type="button"
+                              onClick={() => resetIconOverride(item.id)}
+                              className="p-1.5 border border-[#D8D8D5] dark:border-[#333333] text-[#666666] hover:text-[#111111] dark:hover:text-[#F5F5F2] cursor-pointer"
+                              title="Reset icon to default"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </button>
+                          )
                         )}
-                        <AppLink
-                          href={href}
-                          className="inline-flex items-center gap-1 text-[11px] font-mono border border-[#D8D8D5] dark:border-[#333333] px-2.5 py-1.5 hover:border-[#111111] dark:hover:border-[#F5F5F2]"
-                        >
-                          <span>Source</span>
-                          <ArrowUpRight className="w-3 h-3" />
-                        </AppLink>
+                        {!item.isCustom && (
+                          <AppLink
+                            href={href}
+                            className="inline-flex items-center gap-1 text-[11px] font-mono border border-[#D8D8D5] dark:border-[#333333] px-2.5 py-1.5 hover:border-[#111111] dark:hover:border-[#F5F5F2]"
+                          >
+                            <span>Source</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                          </AppLink>
+                        )}
                       </div>
                     </div>
 
                     <div className="pl-0 lg:pl-8 flex flex-wrap items-center gap-2 text-[10px] font-mono text-[#666666] dark:text-[#888888]">
-                      <span>{targetLabel}</span>
+                      {item.isCustom && (
+                        <span className="inline-flex items-center px-1.5 py-0.5 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 uppercase font-bold">
+                          Custom
+                        </span>
+                      )}
+                      <span>{item.externalUrl ? `External: ${item.externalUrl}` : targetLabel}</span>
                       <span>·</span>
                       <span>Default ({item.defaultPosition.x}%, {item.defaultPosition.y}%)</span>
                       <span>·</span>
                       <span className="uppercase">{item.shape}</span>
-                      {isOutlook && (
+                      {isOutlook && !item.isCustom && (
                         <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
                           <Mail className="w-2.5 h-2.5" />
                           <span>Outlook Web</span>
@@ -706,6 +758,45 @@ export default function AdminDesktopMapPage() {
                 className="px-3 py-1.5 text-xs font-mono bg-[#111111] text-white dark:bg-[#F5F5F2] dark:text-[#111111] font-bold cursor-pointer"
               >
                 Reset Dock
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Add new custom Home-Screen icon modal */}
+      {showAddIconModal && (
+        <AddHomeIconModal
+          existingItems={desktopItems}
+          projects={data.projects.items}
+          onClose={() => setShowAddIconModal(false)}
+          onAdd={handleAddCustomIcon}
+        />
+      )}
+
+      {/* Confirm delete custom Home-Screen icon dialog */}
+      {confirmDeleteIconId && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs">
+          <div className="bg-white dark:bg-[#181818] border border-[#D8D8D5] dark:border-[#333333] p-6 max-w-sm w-full space-y-4">
+            <h4 className="text-sm font-bold text-[#111111] dark:text-[#F5F5F2]">
+              Delete Custom Home-Screen Icon?
+            </h4>
+            <p className="text-xs text-[#666666] dark:text-[#A8A8A8] leading-relaxed">
+              This removes the custom icon from your desktop list. Click &quot;Save Changes&quot; afterwards to publish the change.
+            </p>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteIconId(null)}
+                className="px-3 py-1.5 text-xs font-mono border border-[#D8D8D5] dark:border-[#333333] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteCustomIcon(confirmDeleteIconId)}
+                className="px-3 py-1.5 text-xs font-mono bg-rose-600 text-white font-bold cursor-pointer"
+              >
+                Delete
               </button>
             </div>
           </div>

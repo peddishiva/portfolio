@@ -213,6 +213,16 @@ export interface DesktopIconOverride {
   hidden?: boolean;
   order?: number;
   imageUrl?: string;
+  isCustom?: boolean;
+  targetType?: 'window' | 'external';
+  windowKind?: string;
+  refId?: string;
+  href?: string;
+  artwork?: string;
+  shape?: 'square' | 'wide' | 'portrait';
+  posX?: number;
+  posY?: number;
+  labelTone?: 'dark' | 'light';
 }
 
 export interface DockIconOverride {

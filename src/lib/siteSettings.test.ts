@@ -6,6 +6,7 @@ import {
   DEFAULT_WALLPAPER_URL,
   getOrderedVisibleDockIds,
   normalizeDockConfig,
+  normalizeIconOverrides,
   normalizeSiteSettings,
   resolveDockItemMeta,
   safeAssetUrl,
@@ -17,6 +18,7 @@ import {
   buildAllDesktopItemsWithOverrides,
   buildDesktopItems,
   clampAllWindowsToViewport,
+  findFreeDesktopSlot,
   openWindowState,
   resizeWindowState,
 } from './desktopLayout';
@@ -189,4 +191,123 @@ test('normalizeDockConfig and resolveDockItemMeta sanitize and resolve full dock
   assert.equal(tidyMeta?.hidden, true);
   assert.equal(tidyMeta?.hideOnMobile, true);
 });
+
+test('normalizeIconOverrides sanitizes custom Home-Screen icons and clamps coordinates', () => {
+  const overrides = normalizeIconOverrides({
+    'custom-notes': {
+      label: '  MY NOTES  ',
+      subtitle: '  Essays  ',
+      isCustom: true,
+      targetType: 'window',
+      windowKind: 'about',
+      refId: 'valid-ref_1',
+      artwork: 'about',
+      shape: 'portrait',
+      posX: 140,
+      posY: -12,
+      labelTone: 'light',
+      imageUrl: 'https://cdn.example.com/notes.png',
+    },
+    'custom-ext': {
+      label: 'Blog',
+      isCustom: true,
+      targetType: 'external',
+      href: 'https://example.com/blog',
+      windowKind: 'invalid-kind',
+      artwork: 'invalid-art',
+      shape: 'hexagon',
+      posX: 12,
+      posY: 22,
+      labelTone: 'purple',
+    },
+    'custom-unsafe': {
+      label: 'Bad Link',
+      isCustom: true,
+      targetType: 'external',
+      href: 'javascript:alert(1)',
+      refId: 'bad ref!',
+    },
+  });
+
+  assert.equal(overrides['custom-notes']?.isCustom, true);
+  assert.equal(overrides['custom-notes']?.label, 'MY NOTES');
+  assert.equal(overrides['custom-notes']?.windowKind, 'about');
+  assert.equal(overrides['custom-notes']?.artwork, 'about');
+  assert.equal(overrides['custom-notes']?.shape, 'portrait');
+  assert.equal(overrides['custom-notes']?.posX, 95);
+  assert.equal(overrides['custom-notes']?.posY, 7);
+  assert.equal(overrides['custom-notes']?.labelTone, 'light');
+  assert.equal(overrides['custom-notes']?.refId, 'valid-ref_1');
+
+  assert.equal(overrides['custom-ext']?.targetType, 'external');
+  assert.equal(overrides['custom-ext']?.href, 'https://example.com/blog');
+  assert.equal(overrides['custom-ext']?.windowKind, undefined);
+  assert.equal(overrides['custom-ext']?.artwork, undefined);
+  assert.equal(overrides['custom-ext']?.shape, undefined);
+  assert.equal(overrides['custom-ext']?.labelTone, undefined);
+
+  assert.equal(overrides['custom-unsafe']?.href, undefined);
+  assert.equal(overrides['custom-unsafe']?.refId, undefined);
+});
+
+test('buildDesktopItems appends custom icons without altering defaults and respects hidden state', () => {
+  const defaultCount = buildDesktopItems(portfolioData).length;
+  assert.equal(defaultCount, 11);
+
+  const customized = applyPortfolioRowsToData(portfolioData, {
+    siteSettings: {
+      wallpaper_url: DEFAULT_WALLPAPER_URL,
+      accent_color: '#1D6DF3',
+      icon_overrides: {
+        'custom-blog': {
+          label: 'BLOG',
+          isCustom: true,
+          targetType: 'external',
+          href: 'https://example.com/blog',
+          artwork: 'contact',
+          shape: 'square',
+          posX: 10,
+          posY: 20,
+          order: 12,
+        },
+        'custom-hidden': {
+          label: 'DRAFT',
+          isCustom: true,
+          targetType: 'window',
+          windowKind: 'projects-index',
+          hidden: true,
+          order: 13,
+        },
+      },
+      dock_config: {},
+      ui_copy: {},
+    },
+  });
+
+  const publicItems = buildDesktopItems(customized);
+  assert.equal(publicItems.length, 12);
+  const blog = publicItems.find((i) => i.id === 'custom-blog');
+  assert.ok(blog);
+  assert.equal(blog.isCustom, true);
+  assert.equal(blog.externalUrl, 'https://example.com/blog');
+  assert.equal(publicItems.some((i) => i.id === 'custom-hidden'), false);
+
+  const adminItems = buildAllDesktopItemsWithOverrides(customized);
+  assert.equal(adminItems.length, 13);
+  assert.equal(adminItems.some((i) => i.id === 'custom-hidden' && i.hidden === true), true);
+});
+
+test('findFreeDesktopSlot avoids colliding with existing icons', () => {
+  const baseItems = buildDesktopItems(portfolioData);
+  const slot = findFreeDesktopSlot(baseItems);
+  assert.ok(slot.x >= 5 && slot.x <= 95);
+  assert.ok(slot.y >= 7 && slot.y <= 81);
+  for (const item of baseItems) {
+    const collides =
+      Math.abs(item.defaultPosition.x - slot.x) < 10 &&
+      Math.abs(item.defaultPosition.y - slot.y) < 12;
+    assert.equal(collides, false);
+  }
+});
+
 

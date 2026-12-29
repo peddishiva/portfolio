@@ -60,6 +60,71 @@ export interface DesktopItem {
   hidden?: boolean;
   /** Optional admin-configured display order. */
   order?: number;
+  /** True when created by the admin from /admin/desktop. */
+  isCustom?: boolean;
+  /** Optional external URL opened in a new tab instead of a window. */
+  externalUrl?: string;
+}
+
+export const CUSTOM_ICON_WINDOW_TARGETS: {
+  value: DesktopWindowKind;
+  label: string;
+}[] = [
+  { value: 'projects-index', label: 'All Projects Window' },
+  { value: 'project', label: 'Specific Project Window' },
+  { value: 'about', label: 'About Me Window' },
+  { value: 'experience', label: 'Experience Window' },
+  { value: 'toolkit', label: 'Tech Stack Window' },
+  { value: 'credentials', label: 'Credentials Window' },
+  { value: 'community', label: 'Leadership / Hackathon Window' },
+  { value: 'education', label: 'Education Window' },
+  { value: 'languages', label: 'Languages Window' },
+  { value: 'contact', label: 'Get In Touch Window' },
+];
+
+export const CUSTOM_ICON_ARTWORK_OPTIONS: {
+  value: DesktopArtworkVariant;
+  label: string;
+}[] = [
+  { value: 'about', label: 'Document Card' },
+  { value: 'career-advisor', label: 'Blue App Card' },
+  { value: 'call-auditor', label: 'Dark Audio Card' },
+  { value: 'jarvis', label: 'Orb Glow Icon' },
+  { value: 'fraud-detector', label: 'Chart Sheet' },
+  { value: 'infosys', label: 'Royal Blue Tile' },
+  { value: 'toolkit', label: '4-Tile Grid' },
+  { value: 'credentials', label: 'Archive Card' },
+  { value: 'gdgoc', label: 'Clean White Badge' },
+  { value: 'hackathon', label: 'Dark Event Card' },
+  { value: 'education', label: 'Academic Card' },
+  { value: 'languages', label: 'Script Grid' },
+  { value: 'contact', label: 'Mail App Icon' },
+];
+
+const EXTRA_SLOT_CANDIDATES: DesktopPosition[] = [
+  { x: 10, y: 20 },
+  { x: 89, y: 22 },
+  { x: 10, y: 52 },
+  { x: 89, y: 40 },
+  { x: 12, y: 74 },
+  { x: 89, y: 62 },
+  { x: 35, y: 15 },
+  { x: 66, y: 16 },
+  { x: 90, y: 76 },
+  { x: 32, y: 76 },
+  { x: 69, y: 76 },
+];
+
+export function findFreeDesktopSlot(existing: DesktopItem[]): DesktopPosition {
+  for (const candidate of EXTRA_SLOT_CANDIDATES) {
+    const collides = existing.some(
+      (item) =>
+        Math.abs(item.defaultPosition.x - candidate.x) < 10 &&
+        Math.abs(item.defaultPosition.y - candidate.y) < 12
+    );
+    if (!collides) return { ...candidate };
+  }
+  return clampIconPosition({ x: 12 + ((existing.length * 7) % 76), y: 18 + ((existing.length * 9) % 55) });
 }
 
 export interface LaunchOriginRect {
@@ -261,6 +326,39 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       order: typeof ov.order === 'number' ? ov.order : idx,
     };
   });
+
+  // Append custom admin-created Home-Screen icons stored in site_settings.icon_overrides
+  let customIdx = merged.length;
+  for (const [id, ov] of Object.entries(overrides)) {
+    if (!ov?.isCustom || !ov.label?.trim()) continue;
+    const isExternal = ov.targetType === 'external' && Boolean(ov.href);
+    const kind = (ov.windowKind as DesktopWindowKind) || (isExternal ? 'contact' : 'projects-index');
+    const artwork = (ov.artwork as DesktopArtworkVariant) || (isExternal ? 'contact' : 'about');
+    const shape = ov.shape || 'square';
+    const autoPos = findFreeDesktopSlot(merged);
+    const defaultPosition = clampIconPosition({
+      x: typeof ov.posX === 'number' ? ov.posX : autoPos.x,
+      y: typeof ov.posY === 'number' ? ov.posY : autoPos.y,
+    });
+
+    merged.push({
+      id,
+      label: ov.label.trim(),
+      subtitle: ov.subtitle?.trim() || (isExternal ? 'External Link' : undefined),
+      kind,
+      artwork,
+      shape,
+      defaultPosition,
+      labelTone: ov.labelTone === 'light' ? 'light' : 'dark',
+      refId: !isExternal ? ov.refId : undefined,
+      imageUrl: ov.imageUrl || undefined,
+      hidden: Boolean(ov.hidden),
+      order: typeof ov.order === 'number' ? ov.order : customIdx,
+      isCustom: true,
+      externalUrl: isExternal ? ov.href : undefined,
+    });
+    customIdx += 1;
+  }
 
   merged.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   return merged.filter((item) => !item.hidden);

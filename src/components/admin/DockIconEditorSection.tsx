@@ -147,7 +147,7 @@ export const DockIconEditorSection: React.FC<DockIconEditorSectionProps> = ({
                   </span>
                   <div className="w-20 h-16 flex items-center justify-center border border-[#EDEDEA] dark:border-[#2C2C2C] bg-[#FAFAF8] dark:bg-[#121212] p-1">
                     <div
-                      className={`w-[42px] h-[42px] rounded-[10px] flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] ${surfaceClass}`}
+                      className={`w-[42px] h-[42px] rounded-[10px] overflow-hidden flex items-center justify-center shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] ${surfaceClass}`}
                     >
                       <DockIconArtwork
                         dockId={dockId}

@@ -126,6 +126,8 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
       const windowTitle =
         item.kind === 'project'
           ? data.projects.items.find((p) => p.id === item.refId)?.title ?? item.label
+          : item.kind === 'projects-index'
+          ? 'PROJECTS'
           : item.kind === 'credentials'
           ? 'CREDENTIALS & RECOGNITION'
           : item.kind === 'about'
@@ -193,7 +195,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
 
   const handlePointerMoveStage = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (isMobile || reducedMotion) return;
+      if (isMobile || reducedMotion || e.pointerType === 'touch') return;
       parallaxTargetRef.current = {
         x: (e.clientX / (viewport.width || 1440) - 0.5) * -10,
         y: (e.clientY / (viewport.height || 900) - 0.5) * -8,
@@ -279,13 +281,16 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
               key={item.id}
               item={item}
               position={positions[item.id] ?? item.defaultPosition}
-              active={windows.some(
-                (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
-              )}
+              active={
+                !item.externalUrl &&
+                windows.some(
+                  (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
+                )
+              }
               selected={selectedIconId === item.id}
               accentColor={accentColor}
               mode="desktop"
-              href={item.kind === 'contact' ? outlookUrl : undefined}
+              href={item.externalUrl ? item.externalUrl : item.kind === 'contact' ? outlookUrl : undefined}
               entranceDelayMs={idx * 22}
               onSelect={setSelectedIconId}
               onOpen={handleOpenIcon}
@@ -317,13 +322,16 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
                 key={item.id}
                 item={item}
                 position={item.defaultPosition}
-                active={windows.some(
-                  (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
-                )}
+                active={
+                  !item.externalUrl &&
+                  windows.some(
+                    (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
+                  )
+                }
                 selected={selectedIconId === item.id}
                 accentColor={accentColor}
                 mode="mobile"
-                href={item.kind === 'contact' ? outlookUrl : undefined}
+                href={item.externalUrl ? item.externalUrl : item.kind === 'contact' ? outlookUrl : undefined}
                 entranceDelayMs={idx * 20}
                 onSelect={setSelectedIconId}
                 onOpen={handleOpenIcon}

@@ -58,10 +58,14 @@ const DockItem: React.FC<DockButtonProps> = ({
   const magRef = useRef<HTMLDivElement | null>(null);
   const bounceRef = useRef<HTMLButtonElement | null>(null);
 
-  const sharedClass = `group relative flex items-center justify-center shrink-0 w-9 h-9 min-[390px]:w-10 min-[390px]:h-10 sm:w-[42px] sm:h-[42px] rounded-[10px] origin-bottom transition-[box-shadow,filter] duration-150 ease-out active:scale-95 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] will-change-transform ${className}`;
+  const sharedClass = `relative flex items-center justify-center shrink-0 w-9 h-9 min-[390px]:w-10 min-[390px]:h-10 sm:w-[42px] sm:h-[42px] rounded-[10px] origin-bottom overflow-visible transition-[box-shadow,filter] duration-150 ease-out active:scale-95 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] will-change-transform ${className}`;
 
   const tooltip = (
-    <span className="pointer-events-none hidden sm:block absolute -top-9 left-1/2 -translate-x-1/2 translate-y-1 group-hover:translate-y-0 group-focus-visible:translate-y-0 px-2.5 py-[3px] rounded-[6px] bg-[#1D1D1F]/88 backdrop-blur-md text-white font-sans text-[11px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-[0_4px_12px_rgba(0,0,0,0.22)]">
+    <span
+      role="tooltip"
+      className="pointer-events-none hidden sm:block absolute left-1/2 -translate-x-1/2 z-50 px-2.5 py-[3px] rounded-[6px] bg-[#1D1D1F]/90 backdrop-blur-md text-white font-sans text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover/dock:opacity-100 group-hover/dock:translate-y-0 group-focus-within/dock:opacity-100 group-focus-within/dock:translate-y-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-[0_4px_12px_rgba(0,0,0,0.24)]"
+      style={{ bottom: 'calc(100% + 12px + var(--dock-tip-lift, 0px))' }}
+    >
       {label}
     </span>
   );
@@ -73,7 +77,9 @@ const DockItem: React.FC<DockButtonProps> = ({
     />
   ) : null;
 
-  const wrapperClass = hideOnMobile ? 'hidden sm:flex relative' : 'flex relative';
+  const wrapperClass = hideOnMobile
+    ? 'group/dock hidden sm:flex relative overflow-visible'
+    : 'group/dock flex relative overflow-visible';
 
   const triggerBounce = () => {
     const el = bounceRef.current;
@@ -84,9 +90,16 @@ const DockItem: React.FC<DockButtonProps> = ({
     el.classList.add('mac-dock-bounce');
   };
 
+  const innerArtwork = (
+    <span className="relative flex items-center justify-center w-full h-full rounded-[9px] overflow-hidden">
+      {children}
+    </span>
+  );
+
   if (href && external) {
     return (
-      <div className={wrapperClass}>
+      <div className={wrapperClass} data-dock-slot="true">
+        {tooltip}
         <div ref={magRef} data-dock-mag="true" className="origin-bottom will-change-transform">
           <a
             href={href}
@@ -95,8 +108,7 @@ const DockItem: React.FC<DockButtonProps> = ({
             aria-label={label}
             className={sharedClass}
           >
-            {tooltip}
-            {children}
+            {innerArtwork}
           </a>
         </div>
         {indicator}
@@ -107,10 +119,12 @@ const DockItem: React.FC<DockButtonProps> = ({
   return (
     <div
       className={wrapperClass}
+      data-dock-slot="true"
       data-dock-kind={dataDockKind}
       data-dock-window={dataDockWindow}
       data-dock-minimize-target={dataMinimizeTarget ? 'true' : undefined}
     >
+      {tooltip}
       <div ref={magRef} data-dock-mag="true" className="origin-bottom will-change-transform">
         <button
           ref={bounceRef}
@@ -126,8 +140,7 @@ const DockItem: React.FC<DockButtonProps> = ({
           aria-label={label}
           className={sharedClass}
         >
-          {tooltip}
-          {children}
+          {innerArtwork}
         </button>
       </div>
       {indicator}
@@ -170,19 +183,27 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       for (const el of nodes) {
         el.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
         el.style.transform = '';
+        const slot = el.parentElement;
+        if (slot) {
+          slot.style.transition = 'margin 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+          slot.style.marginLeft = '';
+          slot.style.marginRight = '';
+          slot.style.zIndex = '';
+          slot.style.setProperty('--dock-tip-lift', '0px');
+        }
       }
       return;
     }
 
-    const radius = 128; // Authentic macOS neighbor influence radius (px)
-    const maxScale = 1.44;
-    const maxLift = 13;
+    const snap = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const radius = 165; // Authentic macOS neighbor influence radius (px)
+    const maxScale = 1.65;
+    const maxLift = 22;
+    const maxSpace = 12; // Horizontal breathing room so neighbors part like real macOS
 
     for (const el of nodes) {
-      const rect = el.getBoundingClientRect();
-      // Use horizontal center of un-transformed parent slot for rock-steady wave
       const slot = el.parentElement;
-      const slotRect = slot ? slot.getBoundingClientRect() : rect;
+      const slotRect = slot ? slot.getBoundingClientRect() : el.getBoundingClientRect();
       const center = slotRect.left + slotRect.width / 2;
       const dist = Math.abs(pointerX - center);
 
@@ -191,11 +212,29 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         const influence = (Math.cos(t * Math.PI) + 1) * 0.5;
         const scale = 1 + (maxScale - 1) * influence;
         const lift = maxLift * influence;
-        el.style.transition = 'transform 55ms ease-out';
+        const space = maxSpace * influence;
+        const extraHeight = (slotRect.height || 42) * (scale - 1);
+        const tipLift = lift + extraHeight;
+
+        el.style.transition = snap ? 'none' : 'transform 50ms ease-out';
         el.style.transform = `translate3d(0, ${-lift.toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+        if (slot) {
+          slot.style.transition = snap ? 'none' : 'margin 50ms ease-out';
+          slot.style.marginLeft = `${space.toFixed(2)}px`;
+          slot.style.marginRight = `${space.toFixed(2)}px`;
+          slot.style.zIndex = String(Math.round(10 + influence * 20));
+          slot.style.setProperty('--dock-tip-lift', `${tipLift.toFixed(1)}px`);
+        }
       } else {
-        el.style.transition = 'transform 140ms cubic-bezier(0.22, 1, 0.36, 1)';
+        el.style.transition = snap ? 'none' : 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)';
         el.style.transform = 'translate3d(0, 0, 0) scale(1)';
+        if (slot) {
+          slot.style.transition = snap ? 'none' : 'margin 160ms cubic-bezier(0.22, 1, 0.36, 1)';
+          slot.style.marginLeft = '0px';
+          slot.style.marginRight = '0px';
+          slot.style.zIndex = '';
+          slot.style.setProperty('--dock-tip-lift', '0px');
+        }
       }
     }
   }, []);
@@ -208,13 +247,20 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
     };
   }, []);
 
-  const handleDockPointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType !== 'mouse') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    pointerXRef.current = e.clientX;
+  const scheduleMagnification = (clientX: number) => {
+    pointerXRef.current = clientX;
     if (rafRef.current === null) {
       rafRef.current = requestAnimationFrame(applyMagnification);
     }
+  };
+
+  const handleDockPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType === 'touch') return;
+    scheduleMagnification(e.clientX);
+  };
+
+  const handleDockMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    scheduleMagnification(e.clientX);
   };
 
   const handleDockPointerLeave = () => {
@@ -416,11 +462,13 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       aria-label="Portfolio Dock"
       onPointerMove={handleDockPointerMove}
       onPointerLeave={handleDockPointerLeave}
+      onMouseMove={handleDockMouseMove}
+      onMouseLeave={handleDockPointerLeave}
       style={{
         boxShadow:
           '0 16px 40px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(0, 0, 0, 0.07)',
       }}
-      className="mac-dock-arrive fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-[80] max-w-[calc(100vw-16px)] px-2 sm:px-3.5 py-2 sm:py-[9px] rounded-[20px] bg-white/56 backdrop-blur-2xl backdrop-saturate-[1.85] border border-white/65 flex items-center gap-[5px] sm:gap-[9px]"
+      className="mac-dock-arrive fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-[80] overflow-visible max-w-[calc(100vw-16px)] px-2 sm:px-3.5 py-2 sm:py-[9px] rounded-[20px] bg-white/56 backdrop-blur-2xl backdrop-saturate-[1.85] border border-white/65 flex items-center gap-[5px] sm:gap-[9px]"
     >
       {/* Core Stack App Squircles */}
       {orderedStack.map((id) => renderDockNode(id))}
@@ -445,7 +493,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       {minimizedWindows.length > 0 && (
         <>
           <DockDivider />
-          <div className="flex items-center gap-[5px] sm:gap-[9px] max-w-[116px] sm:max-w-none overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-[5px] sm:gap-[9px] max-w-[116px] sm:max-w-none overflow-x-auto sm:overflow-visible no-scrollbar">
             {minimizedWindows.map((win) => (
               <DockItem
                 key={win.id}

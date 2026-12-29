@@ -205,6 +205,45 @@ function sanitizeText(raw: unknown, maxLen: number): string | undefined {
   return trimmed.slice(0, maxLen);
 }
 
+const VALID_WINDOW_KINDS = new Set([
+  'project',
+  'about',
+  'projects-index',
+  'toolkit',
+  'experience',
+  'community',
+  'credentials',
+  'education',
+  'languages',
+  'contact',
+]);
+
+const VALID_ARTWORK_VARIANTS = new Set([
+  'call-auditor',
+  'career-advisor',
+  'jarvis',
+  'fraud-detector',
+  'infosys',
+  'ecnodev',
+  'gdgoc',
+  'hackathon',
+  'arcade',
+  'gcp',
+  'oracle',
+  'nptel',
+  'salesforce',
+  'accenture',
+  'supabase',
+  'about',
+  'toolkit',
+  'credentials',
+  'education',
+  'languages',
+  'contact',
+]);
+
+const VALID_ICON_SHAPES = new Set(['square', 'wide', 'portrait']);
+
 export function normalizeIconOverrides(raw: unknown): Record<string, DesktopIconOverride> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const result: Record<string, DesktopIconOverride> = {};
@@ -227,6 +266,39 @@ export function normalizeIconOverrides(raw: unknown): Record<string, DesktopIcon
       override.order = Math.max(0, Math.min(999, Math.round(v.order)));
     }
     if (imageUrl) override.imageUrl = imageUrl;
+
+    if (v.isCustom === true) {
+      override.isCustom = true;
+      override.targetType = v.targetType === 'external' ? 'external' : 'window';
+      if (typeof v.windowKind === 'string' && VALID_WINDOW_KINDS.has(v.windowKind)) {
+        override.windowKind = v.windowKind;
+      }
+      if (typeof v.refId === 'string') {
+        const cleanRef = v.refId.trim().slice(0, 64);
+        if (cleanRef && /^[a-zA-Z0-9_-]+$/.test(cleanRef)) {
+          override.refId = cleanRef;
+        }
+      }
+      if (override.targetType === 'external') {
+        const safeHref = safeExternalHttpUrl(v.href, '');
+        if (safeHref) override.href = safeHref;
+      }
+      if (typeof v.artwork === 'string' && VALID_ARTWORK_VARIANTS.has(v.artwork)) {
+        override.artwork = v.artwork;
+      }
+      if (typeof v.shape === 'string' && VALID_ICON_SHAPES.has(v.shape)) {
+        override.shape = v.shape as 'square' | 'wide' | 'portrait';
+      }
+      if (typeof v.posX === 'number' && Number.isFinite(v.posX)) {
+        override.posX = Math.max(5, Math.min(95, Math.round(v.posX)));
+      }
+      if (typeof v.posY === 'number' && Number.isFinite(v.posY)) {
+        override.posY = Math.max(7, Math.min(81, Math.round(v.posY)));
+      }
+      if (v.labelTone === 'light' || v.labelTone === 'dark') {
+        override.labelTone = v.labelTone;
+      }
+    }
 
     if (Object.keys(override).length > 0) {
       result[safeKey] = override;

@@ -56,10 +56,11 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
   const [dragging, setDragging] = useState(false);
   const [resizing, setResizing] = useState(false);
   const [animating, setAnimating] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [skipFadeIn, setSkipFadeIn] = useState(false);
   const hasLaunchedRef = useRef(false);
   const launchAnimRef = useRef<Animation | null>(null);
+  const launchTimerRef = useRef<number | null>(null);
   const closeAnimRef = useRef<Animation | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const dragRafRef = useRef<number | null>(null);
@@ -70,15 +71,28 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
   // Detect un-minimize synchronously during render so the raw window never flashes for 1 frame
   const justRestored = prevMinimizedRef.current && !win.minimized;
   const genieZIndex = isMobile ? 75 : 59;
-  const isMobileRef = useRef(isMobile);
-  const viewportWidthRef = useRef(viewportWidth);
-  const genieZIndexRef = useRef(genieZIndex);
-  isMobileRef.current = isMobile;
-  viewportWidthRef.current = viewportWidth;
-  genieZIndexRef.current = genieZIndex;
+  const isTopRef = useRef(isTop);
+  isTopRef.current = isTop;
+
+  const cancelLaunchAnim = useCallback(() => {
+    if (launchTimerRef.current !== null) {
+      window.clearTimeout(launchTimerRef.current);
+      launchTimerRef.current = null;
+    }
+    if (launchAnimRef.current) {
+      const anim = launchAnimRef.current;
+      launchAnimRef.current = null;
+      anim.cancel();
+    }
+    if (windowRef.current) {
+      windowRef.current.style.willChange = '';
+    }
+    setOpening(false);
+  }, []);
 
   useEffect(() => {
     const cancelInFlight = () => {
+      cancelLaunchAnim();
       if (cancelGenieRef.current) {
         cancelGenieRef.current();
         cancelGenieRef.current = null;
@@ -95,6 +109,10 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         hasLaunchedRef.current = false;
         setAnimating(false);
       }
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+        launchTimerRef.current = null;
+      }
       launchAnimRef.current?.cancel();
       closeAnimRef.current?.cancel();
       if (closeTimerRef.current !== null) {
@@ -108,122 +126,88 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         cancelAnimationFrame(resizeRafRef.current);
       }
     };
-  }, []);
+  }, [cancelLaunchAnim]);
 
-  // Initial window open animation:
-  // - Mobile & tablet (< 1024px): use real Genie overlay from the tapped icon / dock tile
-  // - Desktop (>= 1024px): authentic macOS spring launch from launch origin
+  // Initial window open animation (all viewports: desktop, laptop, tablet, mobile):
+  // Authentic macOS Quick Zoom + Fade In (scale 0.95 -> 1, opacity 0 -> target, zero overshoot).
+  // Distinct from restoring a minimized window, which uses the reverse 28-strip Genie overlay.
   useLayoutEffect(() => {
     if (hasLaunchedRef.current || win.minimized || justRestored) return;
     hasLaunchedRef.current = true;
     const el = windowRef.current;
     if (!el) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    setSkipFadeIn(true);
-    const rect = el.getBoundingClientRect();
-    const useGenieForOpen = isMobileRef.current || viewportWidthRef.current < 1024;
-
-    if (useGenieForOpen && rect.width > 0 && rect.height > 0) {
-      const origin = win.launchOrigin;
-      const targetRect: GenieRect =
-        origin && origin.width > 0 && origin.height > 0
-          ? {
-              left: origin.left,
-              top: origin.top,
-              width: origin.width,
-              height: origin.height,
-            }
-          : resolveGenieTargetRect(win.id, win.kind);
-
-      lastTargetRectRef.current = targetRect;
-      setAnimating(true);
-      let active = true;
-      let completed = false;
-      cancelGenieRef.current?.();
-      const cancel = startGenieOverlayAnimation({
-        sourceEl: el,
-        sourceRectOverride: {
-          left: rect.left,
-          top: rect.top,
-          width: rect.width,
-          height: rect.height,
-        },
-        targetRect,
-        direction: 'restore',
-        zIndex: genieZIndexRef.current,
-        onComplete: () => {
-          if (!active) return;
-          completed = true;
-          if (cancelGenieRef.current === cancel) cancelGenieRef.current = null;
-          flushSync(() => {
-            setAnimating(false);
-          });
-        },
-      });
-      cancelGenieRef.current = cancel;
-      return () => {
-        active = false;
-        cancel();
-        if (cancelGenieRef.current === cancel) cancelGenieRef.current = null;
-        if (!completed) {
-          hasLaunchedRef.current = false;
-          setAnimating(false);
-        }
-      };
-    }
-
     if (typeof el.animate !== 'function') return;
-    const origin = win.launchOrigin;
 
-    let fromTransform = 'translate3d(0, 14px, 0) scale(0.92)';
-    if (origin && rect.width > 0 && rect.height > 0) {
-      const originCX = origin.left + origin.width / 2;
-      const originCY = origin.top + origin.height / 2;
-      const winCX = rect.left + rect.width / 2;
-      const winCY = rect.top + rect.height / 2;
-      const dx = originCX - winCX;
-      const dy = originCY - winCY;
-      const scaleStart = Math.max(
-        0.14,
-        Math.min(0.32, Math.max(origin.width / rect.width, origin.height / rect.height) * 1.15)
-      );
-      fromTransform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scaleStart.toFixed(3)})`;
-    }
+    const targetOpacity = isMobile || isTopRef.current ? 1 : 0.97;
+    let active = true;
+    let finished = false;
 
     el.style.willChange = 'transform, opacity';
+    setOpening(true);
+
     const anim = el.animate(
       [
         {
-          transform: fromTransform,
-          opacity: origin ? 0.35 : 0,
-          offset: 0,
+          transform: 'scale(0.95)',
+          opacity: 0,
         },
         {
-          transform: 'translate3d(0, 0, 0) scale(1.012)',
-          opacity: 1,
-          offset: 0.72,
-        },
-        {
-          transform: 'translate3d(0, 0, 0) scale(1)',
-          opacity: 1,
-          offset: 1,
+          transform: 'scale(1)',
+          opacity: targetOpacity,
         },
       ],
       {
-        duration: origin ? 320 : 250,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        duration: 210,
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
       }
     );
     launchAnimRef.current = anim;
-    anim.onfinish = () => {
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+        launchTimerRef.current = null;
+      }
+      if (launchAnimRef.current === anim) {
+        launchAnimRef.current = null;
+      }
       el.style.willChange = '';
-      if (launchAnimRef.current === anim) launchAnimRef.current = null;
+      if (active) setOpening(false);
     };
+
+    anim.onfinish = finish;
     anim.oncancel = () => {
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+        launchTimerRef.current = null;
+      }
+      if (launchAnimRef.current === anim) {
+        launchAnimRef.current = null;
+      }
       el.style.willChange = '';
+      if (active) setOpening(false);
     };
-  }, [win.minimized, win.launchOrigin, win.id, win.kind, justRestored]);
+    launchTimerRef.current = window.setTimeout(finish, 280);
+
+    return () => {
+      active = false;
+      if (launchTimerRef.current !== null) {
+        window.clearTimeout(launchTimerRef.current);
+        launchTimerRef.current = null;
+      }
+      if (launchAnimRef.current === anim) {
+        launchAnimRef.current = null;
+        anim.cancel();
+      }
+      el.style.willChange = '';
+      if (!finished) {
+        hasLaunchedRef.current = false;
+      }
+    };
+  }, [win.minimized, justRestored, isMobile]);
 
   // Run reverse curved Genie animation synchronously before paint when restoring from the dock
   useLayoutEffect(() => {
@@ -234,8 +218,8 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       const el = windowRef.current;
       if (!el) return;
 
+      cancelLaunchAnim();
       cancelGenieRef.current?.();
-      setSkipFadeIn(true);
       setAnimating(true);
 
       const restoreRect = el.getBoundingClientRect();
@@ -266,17 +250,19 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         },
       });
     }
-  }, [win.minimized, win.id, win.kind, genieZIndex]);
+  }, [win.minimized, win.id, win.kind, genieZIndex, cancelLaunchAnim]);
 
   const handleMinimizeClick = useCallback(() => {
     const el = windowRef.current;
     if (!el || animating || closing) return;
 
+    // Stop any in-flight open animation so Genie snapshots full clean geometry
+    cancelLaunchAnim();
+
     const targetRect = resolveGenieTargetRect(win.id, win.kind);
     lastTargetRectRef.current = targetRect;
 
     cancelGenieRef.current?.();
-    setSkipFadeIn(true);
     setAnimating(true);
 
     cancelGenieRef.current = startGenieOverlayAnimation({
@@ -292,7 +278,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         });
       },
     });
-  }, [animating, closing, genieZIndex, onMinimize, win.id, win.kind]);
+  }, [animating, closing, cancelLaunchAnim, genieZIndex, onMinimize, win.id, win.kind]);
 
   const handleCloseClick = useCallback(() => {
     if (closing || animating) return;
@@ -302,20 +288,27 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       typeof el.animate !== 'function' ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
+      cancelLaunchAnim();
       onClose(win.id);
       return;
     }
 
+    // Read live computed opacity & transform if closing mid-open so exit never snaps
+    const cs = window.getComputedStyle(el);
+    const startOpacity = Number.parseFloat(cs.opacity);
+    const safeOpacity = Number.isFinite(startOpacity) ? startOpacity : 1;
+    const startTransform = cs.transform && cs.transform !== 'none' ? cs.transform : 'scale(1)';
+
+    cancelLaunchAnim();
     setClosing(true);
-    launchAnimRef.current?.cancel();
     el.style.willChange = 'transform, opacity';
     const anim = el.animate(
       [
-        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-        { transform: 'translate3d(0, 8px, 0) scale(0.93)', opacity: 0 },
+        { transform: startTransform, opacity: safeOpacity },
+        { transform: 'scale(0.95)', opacity: 0 },
       ],
       {
-        duration: 165,
+        duration: 180,
         easing: 'cubic-bezier(0.4, 0, 1, 1)',
         fill: 'forwards',
       }
@@ -333,13 +326,13 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       onClose(win.id);
     };
     anim.onfinish = finish;
-    closeTimerRef.current = window.setTimeout(finish, 230);
-  }, [animating, closing, onClose, win.id]);
+    closeTimerRef.current = window.setTimeout(finish, 240);
+  }, [animating, closing, cancelLaunchAnim, onClose, win.id]);
 
   const handleTitlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isMobile || win.maximized || e.button !== 0 || animating || closing) return;
     if ((e.target as HTMLElement).closest('button')) return;
-    launchAnimRef.current?.cancel();
+    cancelLaunchAnim();
     onFocus(win.id);
     e.currentTarget.setPointerCapture(e.pointerId);
     dragDeltaRef.current = { dx: 0, dy: 0 };
@@ -403,7 +396,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
   const handleResizePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isMobile || win.maximized || e.button !== 0 || animating || closing) return;
     e.stopPropagation();
-    launchAnimRef.current?.cancel();
+    cancelLaunchAnim();
     onFocus(win.id);
     e.currentTarget.setPointerCapture(e.pointerId);
     resizeDeltaRef.current = { dw: 0, dh: 0 };
@@ -484,8 +477,10 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
 
   const desktopStyle: React.CSSProperties = {
     ...basePositionStyle,
+    transformOrigin: 'center center',
     ...(isHidden ? { display: 'none' } : null),
-    ...(hideLiveWindow ? { visibility: 'hidden', pointerEvents: 'none' } : null),
+    ...(hideLiveWindow || closing ? { pointerEvents: 'none' } : null),
+    ...(hideLiveWindow ? { visibility: 'hidden' } : null),
   };
 
   return (
@@ -495,14 +490,16 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       aria-label={isHidden ? undefined : win.title}
       aria-modal={isHidden ? undefined : isMobile}
       aria-hidden={isHidden ? true : undefined}
+      data-window-id={win.id}
+      data-window-state={closing ? 'closing' : opening ? 'opening' : animating ? 'genie' : 'open'}
       onMouseDown={() => {
-        if (!hideLiveWindow && !win.minimized) onFocus(win.id);
+        if (!hideLiveWindow && !closing && !win.minimized) onFocus(win.id);
       }}
       style={desktopStyle}
-      className={`${skipFadeIn || hideLiveWindow ? '' : 'animate-fadeIn'} flex flex-col overflow-hidden bg-white/95 backdrop-blur-2xl backdrop-saturate-[1.5] border border-black/10 ${
-        dragging || resizing || hideLiveWindow
+      className={`flex flex-col overflow-hidden bg-white/95 backdrop-blur-2xl backdrop-saturate-[1.5] border border-black/10 ${
+        dragging || resizing || hideLiveWindow || opening || closing
           ? 'transition-none'
-          : 'transition-[left,top,width,height,box-shadow,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+          : 'transition-[left,top,width,height,box-shadow,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       } ${
         isMobile
           ? 'fixed inset-x-2 top-5 bottom-[78px] rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.28)]'

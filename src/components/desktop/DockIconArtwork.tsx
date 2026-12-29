@@ -167,7 +167,7 @@ const MacN8nIcon: React.FC = () => {
 
 export function getDockItemSurfaceClass(dockId: string, hasCustomImage: boolean): string {
   if (hasCustomImage) {
-    return 'overflow-hidden bg-white border border-black/10';
+    return 'bg-white border border-black/10';
   }
   switch (dockId) {
     case 'stack-py':
@@ -177,7 +177,7 @@ export function getDockItemSurfaceClass(dockId: string, hasCustomImage: boolean)
     case 'stack-fs':
       return 'bg-gradient-to-b from-[#052E2B] to-[#021917] border border-[#0F766E] text-[#2DD4BF] font-sans font-extrabold text-[15px] tracking-tight';
     case 'stack-n8n':
-      return 'overflow-hidden bg-[#180A11] border border-[#EA4B71]/40';
+      return 'bg-[#180A11] border border-[#EA4B71]/40';
     case 'app-projects':
       return 'bg-gradient-to-b from-[#5AC8FA] to-[#007AFF] text-white';
     case 'app-about':
@@ -187,11 +187,11 @@ export function getDockItemSurfaceClass(dockId: string, hasCustomImage: boolean)
     case 'app-credentials':
       return 'bg-gradient-to-b from-[#FBBF24] to-[#C2410C] text-white';
     case 'social-github':
-      return 'overflow-hidden bg-[#161B22]';
+      return 'bg-[#161B22]';
     case 'social-linkedin':
-      return 'overflow-hidden bg-[#0A66C2]';
+      return 'bg-[#0A66C2]';
     case 'app-mail':
-      return 'overflow-hidden bg-[#1E88F6]';
+      return 'bg-[#1E88F6]';
     case 'util-tidy':
       return 'bg-gradient-to-b from-[#FFFFFF] to-[#E5E5EA] text-[#18181B]';
     default:
