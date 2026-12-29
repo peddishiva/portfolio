@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { portfolioData } from '@/data/portfolioData';
 import { ProjectRow } from '@/types/portfolio';
+import { safeAssetUrl } from '@/lib/siteSettings';
 import {
   Plus,
   Edit2,
@@ -17,6 +18,7 @@ import {
   X,
   Star,
   ExternalLink,
+  Upload,
 } from 'lucide-react';
 
 export default function AdminProjectsPage() {
@@ -30,6 +32,7 @@ export default function AdminProjectsPage() {
   const [editingProject, setEditingProject] = useState<ProjectRow | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   // Form states
   const [formData, setFormData] = useState({
@@ -41,6 +44,7 @@ export default function AdminProjectsPage() {
     technologies: 'Python, FastAPI',
     github_url: 'https://github.com/peddishiva',
     live_url: '',
+    image_url: '',
     facts: '',
     metrics: '',
     display_order: 1,
@@ -107,6 +111,7 @@ export default function AdminProjectsPage() {
       technologies: 'Python, FastAPI',
       github_url: 'https://github.com/peddishiva',
       live_url: '',
+      image_url: '',
       facts: 'Separates speaker channels using PyAnnote diarization\nTranscribes conversations with Whisper\nEvaluates compliance checklists via LLM analysis',
       metrics: 'Audio Ingest -> Diarization\nTranscription via Whisper\nCompliance Scoring via LLM',
       display_order: projects.length + 1,
@@ -127,6 +132,7 @@ export default function AdminProjectsPage() {
       technologies: Array.isArray(proj.technologies) ? proj.technologies.join(', ') : '',
       github_url: proj.github_url || '',
       live_url: proj.live_url || '',
+      image_url: proj.image_url || '',
       facts: Array.isArray(proj.facts) ? (proj.facts as string[]).join('\n') : '',
       metrics: Array.isArray(proj.metrics) ? (proj.metrics as string[]).join('\n') : '',
       display_order: proj.display_order,
@@ -134,6 +140,24 @@ export default function AdminProjectsPage() {
       is_published: proj.is_published,
     });
     setIsModalOpen(true);
+  };
+
+  const handleUploadProjectImage = async (file: File) => {
+    setUploadingImage(true);
+    setErrorMsg(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('folder', 'projects');
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: form });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body?.error || 'Upload failed.');
+      setFormData((prev) => ({ ...prev, image_url: body.url }));
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Image upload failed.');
+    } finally {
+      setUploadingImage(false);
+    }
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -192,6 +216,9 @@ export default function AdminProjectsPage() {
         technologies: techArray,
         github_url: formData.github_url.trim() || null,
         live_url: formData.live_url.trim() || null,
+        ...(formData.image_url.trim()
+          ? { image_url: safeAssetUrl(formData.image_url.trim(), '') || null }
+          : { image_url: null }),
         facts: factsArray,
         metrics: metricsArray,
         architecture: existingArch,
@@ -575,6 +602,49 @@ export default function AdminProjectsPage() {
                     placeholder="https://..."
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-[10px] font-mono tracking-widest uppercase text-[#666666] dark:text-[#A8A8A8]">
+                  Project Screenshot / Banner (Optional)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={formData.image_url}
+                    onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+                    className="flex-1 bg-[#F5F5F2] dark:bg-[#111111] border border-[#D8D8D5] dark:border-[#333333] px-3 py-2 text-xs font-mono"
+                    placeholder="https://... or upload an image"
+                  />
+                  <label className="inline-flex items-center gap-1.5 border border-[#D8D8D5] dark:border-[#333333] px-3 py-2 text-xs font-mono hover:bg-[#F5F5F2] dark:hover:bg-[#222222] cursor-pointer shrink-0">
+                    {uploadingImage ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5" />
+                    )}
+                    <span>{uploadingImage ? 'Uploading...' : 'Upload'}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      disabled={uploadingImage}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleUploadProjectImage(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+                {safeAssetUrl(formData.image_url.trim(), '') && (
+                  <div className="overflow-hidden border border-[#D8D8D5] dark:border-[#333333] bg-[#FAFAF8] dark:bg-[#111111] max-h-40">
+                    <img
+                      src={safeAssetUrl(formData.image_url.trim(), '')}
+                      alt="Project preview"
+                      className="w-full h-36 object-cover object-center"
+                    />
+                  </div>
+                )}
               </div>
 
               <div>

@@ -100,23 +100,39 @@ export default function AdminLoginPage() {
           .eq('user_id', data.user.id)
           .maybeSingle();
 
-        if (adminErr && !isPrimaryOwner) {
+        if (adminErr) {
           await supabase.auth.signOut();
-          setErrorMsg('Access denied: You are authenticated, but not listed in the authorized admin_users table.');
+          const errCode = (adminErr as { code?: string }).code;
+          if (errCode === '42P01' || errCode === 'PGRST205') {
+            setErrorMsg(
+              'Database schema is not initialized yet. Run 20260907_initial_schema.sql and 20260907220849_harden_admin_rls.sql in your Supabase SQL Editor, then try again.'
+            );
+          } else {
+            setErrorMsg(
+              'Access denied: Could not verify administrator membership. Ensure the admin_users table and RLS policies are applied in Supabase.'
+            );
+          }
           setLoading(false);
           return;
         }
 
         if (!adminRecord && isPrimaryOwner) {
           // The follow-up RLS policy permits only the verified owner to add
-          // their own account as the initial administrator.
+          // their own account as the initial administrator while admin_users is empty.
           const { error: enrollmentError } = await supabase
             .from('admin_users')
             .insert({ user_id: data.user.id });
 
           if (enrollmentError) {
             await supabase.auth.signOut();
-            setErrorMsg(enrollmentError.message);
+            const enrollMsg = String(enrollmentError.message || '');
+            if (enrollMsg.toLowerCase().includes('row-level security')) {
+              setErrorMsg(
+                'Your account signed in, but is not yet listed in public.admin_users. Run supabase/migrations/20260907220849_harden_admin_rls.sql (or insert your user_id into public.admin_users) in your Supabase SQL Editor, then sign in again.'
+              );
+            } else {
+              setErrorMsg(enrollMsg || 'Could not enroll administrator account.');
+            }
             setLoading(false);
             return;
           }
@@ -129,13 +145,12 @@ export default function AdminLoginPage() {
           return;
         }
       } catch {
-        // Table not ready yet, permit primary owner
-        if (!isPrimaryOwner) {
-          await supabase.auth.signOut();
-          setErrorMsg('Access denied: Database schema not initialized and account is not primary administrator.');
-          setLoading(false);
-          return;
-        }
+        await supabase.auth.signOut();
+        setErrorMsg(
+          'Access denied: Could not verify administrator status in Supabase. Run the SQL migrations and ensure your user is listed in public.admin_users.'
+        );
+        setLoading(false);
+        return;
       }
 
       // Successful admin login
@@ -227,7 +242,7 @@ export default function AdminLoginPage() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-4">
+          <form onSubmit={handleLogin} suppressHydrationWarning className="space-y-4">
             <div>
               <label
                 htmlFor="admin-email"
@@ -278,6 +293,7 @@ export default function AdminLoginPage() {
               id="admin-sign-in-btn"
               type="submit"
               disabled={loading}
+              suppressHydrationWarning
               className="w-full bg-[#111111] text-[#F5F5F2] dark:bg-[#F5F5F2] dark:text-[#111111] py-3 px-4 text-xs font-mono font-bold uppercase tracking-widest hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed mt-2"
             >
               {loading ? (

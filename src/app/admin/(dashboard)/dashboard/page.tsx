@@ -266,10 +266,17 @@ export default function DashboardOverviewPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <AppLink
+            href="/admin/appearance"
+            className="inline-flex items-center gap-2 border border-[#D8D8D5] dark:border-[#333333] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider hover:border-[#111111] dark:hover:border-[#F5F5F2] transition-colors"
+          >
+            <span>Appearance &amp; UI</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </AppLink>
+          <AppLink
             href="/admin/desktop"
             className="inline-flex items-center gap-2 border border-[#D8D8D5] dark:border-[#333333] px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider hover:border-[#111111] dark:hover:border-[#F5F5F2] transition-colors"
           >
-            <span>Desktop Map</span>
+            <span>Desktop Icons</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </AppLink>
           <AppLink

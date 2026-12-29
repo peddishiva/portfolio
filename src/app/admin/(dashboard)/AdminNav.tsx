@@ -22,6 +22,7 @@ import {
   X,
   Shield,
   Monitor,
+  Palette,
 } from 'lucide-react';
 
 const NAV_GROUPS = [
@@ -29,6 +30,7 @@ const NAV_GROUPS = [
     title: 'Desktop & Identity',
     items: [
       { href: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard },
+      { href: '/admin/appearance', label: 'Appearance & UI', icon: Palette },
       { href: '/admin/desktop', label: 'Desktop & Dock', icon: Monitor },
       { href: '/admin/profile', label: 'Profile & Contact', icon: User },
     ],

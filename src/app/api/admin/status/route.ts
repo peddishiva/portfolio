@@ -15,6 +15,7 @@ const EXPECTED_TABLES = [
   'achievements',
   'languages',
   'status_items',
+  'site_settings',
   'admin_users',
 ];
 

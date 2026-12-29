@@ -7,26 +7,39 @@ import {
   type DesktopPosition,
   type LaunchOriginRect,
 } from '@/lib/desktopLayout';
+import { DEFAULT_ACCENT_COLOR } from '@/lib/siteSettings';
 import { DesktopIconArtwork } from './DesktopIconArtwork';
 
 interface DesktopIconProps {
   item: DesktopItem;
   position: DesktopPosition;
   active: boolean;
+  selected?: boolean;
+  accentColor?: string;
   mode: 'desktop' | 'mobile';
   href?: string;
   entranceDelayMs?: number;
+  onSelect?: (id: string) => void;
   onOpen: (item: DesktopItem, originRect?: LaunchOriginRect) => void;
   onMove: (id: string, nextPos: DesktopPosition) => void;
 }
+
+const SHAPE_IMAGE_DIMENSIONS: Record<DesktopItem['shape'], string> = {
+  square: 'w-[76px] h-[76px]',
+  wide: 'w-[96px] h-[64px]',
+  portrait: 'w-[68px] h-[88px]',
+};
 
 export const DesktopIcon: React.FC<DesktopIconProps> = ({
   item,
   position,
   active,
+  selected = false,
+  accentColor = DEFAULT_ACCENT_COLOR,
   mode,
   href,
   entranceDelayMs = 0,
+  onSelect,
   onOpen,
   onMove,
 }) => {
@@ -40,10 +53,14 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   } | null>(null);
   const didDragRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
     if (mode === 'mobile' || e.button !== 0) return;
     didDragRef.current = false;
+    onSelect?.(item.id);
     e.currentTarget.setPointerCapture(e.pointerId);
     dragState.current = {
       pointerId: e.pointerId,
@@ -99,11 +116,13 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   };
 
   const handleClick = (e: React.MouseEvent<HTMLElement>) => {
+    e.stopPropagation();
     if (didDragRef.current) {
       e.preventDefault();
       didDragRef.current = false;
       return;
     }
+    onSelect?.(item.id);
     if (!href) {
       onOpen(item, getOriginRect(e.currentTarget));
     }
@@ -119,12 +138,15 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     }
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      onSelect?.(item.id);
       onOpen(item, getOriginRect(e.currentTarget));
     }
   };
 
-  // Pure frameless macOS Finder label: white over dark portrait areas, charcoal over white field
   const useLightInk = mode === 'desktop' && item.labelTone === 'light';
+  const showHighlight = selected || active || isFocused || (mode === 'desktop' && isHovered);
+  const showSolidPill = selected || active || isFocused || (mode === 'desktop' && isHovered);
+  const useCustomImage = Boolean(item.imageUrl && !imageFailed);
 
   const sharedStyle: React.CSSProperties =
     mode === 'desktop'
@@ -132,57 +154,109 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
           left: `${position.x}%`,
           top: `${position.y}%`,
           transform: isDragging
-            ? 'translate(-50%, -50%) scale(1.09)'
-            : 'translate(-50%, -50%)',
-          zIndex: isDragging ? 35 : active ? 22 : 12,
+            ? 'translate(-50%, -50%) scale(1.07)'
+            : isHovered && !isDragging
+            ? 'translate(-50%, -50%) scale(1.035)'
+            : 'translate(-50%, -50%) scale(1)',
+          zIndex: isDragging ? 35 : isHovered ? 28 : selected ? 25 : active ? 22 : 12,
           animationDelay: entranceDelayMs ? `${entranceDelayMs}ms` : undefined,
         }
       : {
           animationDelay: entranceDelayMs ? `${entranceDelayMs}ms` : undefined,
         };
 
-  const sharedClassName = `group flex flex-col items-center gap-[5px] outline-none focus-visible:ring-2 focus-visible:ring-[#111111] rounded-[4px] transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] touch-none ${
+  const sharedClassName = `group flex flex-col items-center gap-[7px] outline-none rounded-[6px] transition-[transform,filter] duration-[190ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
     mode === 'desktop'
-      ? `absolute cursor-pointer mac-icon-arrive ${isDragging ? '' : 'hover:scale-[1.06] active:scale-[0.95]'}`
-      : 'relative p-1 mac-icon-arrive-mobile active:scale-[0.92]'
+      ? 'absolute cursor-pointer mac-icon-arrive touch-none active:scale-[0.96]'
+      : 'relative p-1 mac-icon-arrive-mobile active:scale-[0.93] touch-manipulation'
   }`;
 
   const ariaLabel = `Open ${item.label}${item.subtitle ? ` — ${item.subtitle}` : ''}`;
 
+  // Authentic macOS Finder / bychudy.com selection halo (negative margin guarantees zero layout shift)
+  const haloStyle: React.CSSProperties | undefined = showHighlight
+    ? {
+        backgroundColor: useLightInk ? 'rgba(255, 255, 255, 0.22)' : 'rgba(17, 17, 17, 0.08)',
+        boxShadow: useLightInk
+          ? 'inset 0 0 0 1px rgba(255,255,255,0.42), 0 10px 26px rgba(0,0,0,0.22)'
+          : 'inset 0 0 0 1px rgba(17,17,17,0.14), 0 10px 24px rgba(0,0,0,0.12)',
+      }
+    : isDragging
+    ? {
+        backgroundColor: useLightInk ? 'rgba(255,255,255,0.16)' : 'rgba(17,17,17,0.06)',
+        boxShadow: '0 18px 34px rgba(0,0,0,0.26)',
+      }
+    : undefined;
+
+  const labelStyle: React.CSSProperties = showSolidPill
+    ? {
+        backgroundColor: accentColor,
+        color: '#FFFFFF',
+        textShadow: 'none',
+        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.16)',
+      }
+    : useLightInk
+    ? {
+        color: '#FFFFFF',
+        textShadow: '0 1px 4px rgba(0,0,0,0.92), 0 0 8px rgba(0,0,0,0.58)',
+      }
+    : {
+        color: '#18181B',
+        textShadow: '0 1px 4px rgba(255,255,255,0.96), 0 0 8px rgba(255,255,255,0.9)',
+      };
+
   const innerContent = (
     <>
       <div
-        className={`rounded-[2px] transition-shadow duration-150 ${
-          isDragging
-            ? 'shadow-[0_18px_34px_rgba(0,0,0,0.28)]'
-            : active
-            ? 'ring-1 ring-[#2563EB] shadow-[0_8px_20px_rgba(37,99,235,0.22)]'
-            : 'group-hover:shadow-[0_10px_24px_rgba(0,0,0,0.22)]'
+        data-icon-halo="true"
+        style={haloStyle}
+        className={`relative p-[5px] -m-[5px] rounded-[7px] transition-[background-color,box-shadow,transform] duration-[170ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          selected ? 'mac-icon-selected-pop' : ''
         }`}
       >
-        <DesktopIconArtwork variant={item.artwork} shape={item.shape} />
+        <div className="rounded-[2px] overflow-hidden">
+          {useCustomImage ? (
+            <img
+              src={item.imageUrl}
+              alt=""
+              draggable={false}
+              onError={() => setImageFailed(true)}
+              className={`${SHAPE_IMAGE_DIMENSIONS[item.shape]} object-cover rounded-[3px] border border-black/10 bg-white`}
+            />
+          ) : (
+            <DesktopIconArtwork variant={item.artwork} shape={item.shape} />
+          )}
+        </div>
       </div>
 
       <span
-        style={
-          useLightInk
-            ? { textShadow: '0 1px 4px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.55)' }
-            : { textShadow: '0 1px 4px rgba(255,255,255,0.95), 0 0 8px rgba(255,255,255,0.9)' }
-        }
-        className={`max-w-[112px] text-center font-sans text-[10px] leading-[1.15] font-semibold tracking-[0.02em] uppercase transition-colors ${
-          useLightInk
-            ? 'text-white'
-            : 'text-[#18181B]'
-        } ${
-          active
-            ? 'px-1 rounded-[2px] bg-[#2563EB] text-white'
-            : ''
-        }`}
+        data-icon-label="true"
+        style={labelStyle}
+        className="max-w-[118px] px-[6px] py-[1.5px] rounded-[4px] text-center font-sans text-[10px] leading-[1.2] font-semibold tracking-[0.02em] uppercase transition-[background-color,color,box-shadow] duration-[140ms] ease-out"
       >
         {item.label}
       </span>
     </>
   );
+
+  const interactionProps = {
+    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'mouse' && mode === 'desktop') setIsHovered(true);
+    },
+    onPointerLeave: () => setIsHovered(false),
+    onFocus: () => setIsFocused(true),
+    onBlur: () => setIsFocused(false),
+    onClick: handleClick,
+    onPointerDown: handlePointerDown,
+    onPointerMove: handlePointerMove,
+    onPointerUp: handlePointerUp,
+    onPointerCancel: handlePointerUp,
+    onKeyDown: handleKeyDown,
+    'data-desktop-icon-id': item.id,
+    'data-selected': selected ? 'true' : 'false',
+    style: sharedStyle,
+    className: sharedClassName,
+  };
 
   if (href) {
     return (
@@ -191,15 +265,8 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
         target="_blank"
         rel="noopener noreferrer"
         draggable={false}
-        onClick={handleClick}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onKeyDown={handleKeyDown}
         aria-label={`${ariaLabel} in Outlook`}
-        style={sharedStyle}
-        className={sharedClassName}
+        {...interactionProps}
       >
         {innerContent}
       </a>
@@ -209,15 +276,9 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   return (
     <button
       type="button"
-      onClick={handleClick}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
-      onKeyDown={handleKeyDown}
       aria-label={ariaLabel}
-      style={sharedStyle}
-      className={sharedClassName}
+      aria-pressed={selected || active}
+      {...interactionProps}
     >
       {innerContent}
     </button>

@@ -6,6 +6,7 @@
 
 # Next.js build and output
 /.next/
+/.next-dev/
 /out/
 /build
 /dist

@@ -148,6 +148,13 @@ export function normalizeProject(proj: any, index = 0): ProjectItem {
       ? proj.live_url.trim()
       : existingFallback?.liveUrl ?? undefined;
 
+  const imageUrl =
+    typeof proj.image_url === 'string' && proj.image_url.trim()
+      ? proj.image_url.trim()
+      : typeof proj.imageUrl === 'string' && proj.imageUrl.trim()
+      ? proj.imageUrl.trim()
+      : existingFallback?.imageUrl ?? undefined;
+
   // Visual Flow (metrics or visual_flow column in DB)
   let visualFlow: string[] = [];
   if (Array.isArray(proj.metrics) && proj.metrics.length > 0) {
@@ -206,6 +213,7 @@ export function normalizeProject(proj: any, index = 0): ProjectItem {
     verifiedFacts,
     githubUrl,
     liveUrl,
+    imageUrl,
     architectureTabs,
     visualFlow,
   };

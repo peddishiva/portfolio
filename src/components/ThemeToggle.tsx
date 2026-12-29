@@ -20,6 +20,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = '', showLa
       id="theme-toggle-btn"
       type="button"
       onClick={toggleTheme}
+      suppressHydrationWarning
       className={`group relative inline-flex items-center gap-2 border border-[#D8D8D5] dark:border-[#333333] bg-transparent hover:bg-[#E8E8E5] dark:hover:bg-[#1D1D1D] px-3 py-1.5 transition-colors text-[11px] font-mono tracking-wider uppercase text-[#111111] dark:text-[#F5F5F2] cursor-pointer ${className}`}
       title={`Current: ${currentThemeLabel} mode. Click to switch to ${nextThemeLabel} mode.`}
       aria-label={`Toggle theme, current is ${mounted ? theme : 'light'}`}

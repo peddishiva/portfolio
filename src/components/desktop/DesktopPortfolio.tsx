@@ -5,6 +5,7 @@ import type { PortfolioData, ProjectItem } from '@/types';
 import {
   buildDefaultPositions,
   buildDesktopItems,
+  clampAllWindowsToViewport,
   clampIconPosition,
   closeTopWindowState,
   closeWindowState,
@@ -12,6 +13,7 @@ import {
   minimizeWindowState,
   moveWindowState,
   openWindowState,
+  resizeWindowState,
   restoreWindowState,
   toggleMaximizeWindowState,
   type DesktopItem,
@@ -20,6 +22,7 @@ import {
   type DesktopWindowState,
   type LaunchOriginRect,
 } from '@/lib/desktopLayout';
+import { DEFAULT_ACCENT_COLOR, DEFAULT_WALLPAPER_URL } from '@/lib/siteSettings';
 import { DesktopDock } from './DesktopDock';
 import { DesktopIcon } from './DesktopIcon';
 import { DesktopWindow } from './DesktopWindow';
@@ -34,10 +37,17 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   const defaultPositions = useMemo(() => buildDefaultPositions(items), [items]);
 
   const [positions, setPositions] = useState<Record<string, DesktopPosition>>(defaultPositions);
+  const [selectedIconId, setSelectedIconId] = useState<string | null>(null);
   const [windows, setWindows] = useState<DesktopWindowState[]>([]);
   const [viewport, setViewport] = useState({ width: 1440, height: 900 });
   const [isMobile, setIsMobile] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [wallpaperFailed, setWallpaperFailed] = useState(false);
+
+  const wallpaperUrl = wallpaperFailed
+    ? DEFAULT_WALLPAPER_URL
+    : data.settings?.wallpaperUrl || DEFAULT_WALLPAPER_URL;
+  const accentColor = data.settings?.accentColor || DEFAULT_ACCENT_COLOR;
 
   const backdropRef = useRef<HTMLDivElement | null>(null);
   const parallaxTargetRef = useRef({ x: 0, y: 0 });
@@ -49,11 +59,18 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   }, [defaultPositions]);
 
   useEffect(() => {
+    setWallpaperFailed(false);
+  }, [data.settings?.wallpaperUrl]);
+
+  useEffect(() => {
     const syncViewport = () => {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      setViewport({ width: w, height: h });
+      const vv = window.visualViewport;
+      const w = Math.round(vv?.width || window.innerWidth);
+      const h = Math.round(vv?.height || window.innerHeight);
+      const next = { width: w, height: h };
+      setViewport(next);
       setIsMobile(w < 768);
+      setWindows((prev) => clampAllWindowsToViewport(prev, next));
     };
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -62,10 +79,14 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
 
     syncViewport();
     window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    window.visualViewport?.addEventListener('resize', syncViewport);
     motionQuery.addEventListener('change', onMotionChange);
 
     return () => {
       window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('orientationchange', syncViewport);
+      window.visualViewport?.removeEventListener('resize', syncViewport);
       motionQuery.removeEventListener('change', onMotionChange);
     };
   }, []);
@@ -73,6 +94,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        setSelectedIconId(null);
         setWindows((prev) => closeTopWindowState(prev));
       }
     };
@@ -229,8 +251,11 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
           }}
         >
           <img
-            src="/assets/aistudio/left_view_a3c56bf9.png"
+            src={wallpaperUrl}
             alt=""
+            onError={() => {
+              if (!wallpaperFailed) setWallpaperFailed(true);
+            }}
             className="w-full h-full object-cover object-center blur-[4.2px] saturate-[0.95]"
           />
         </div>
@@ -238,9 +263,17 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
       </div>
 
       {/* Main interactive desktop canvas — zero navbar chrome on desktop */}
-      <main id="main-content" className="relative z-[10] w-full md:h-full">
+      <main
+        id="main-content"
+        onClick={(e) => {
+          if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.desktopCanvas === 'true') {
+            setSelectedIconId(null);
+          }
+        }}
+        className="relative z-[10] w-full md:h-full"
+      >
         {/* Desktop free-form draggable Finder icon cluster */}
-        <div className="hidden md:block relative w-full h-full">
+        <div data-desktop-canvas="true" className="hidden md:block relative w-full h-full">
           {items.map((item, idx) => (
             <DesktopIcon
               key={item.id}
@@ -249,9 +282,12 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
               active={windows.some(
                 (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
               )}
+              selected={selectedIconId === item.id}
+              accentColor={accentColor}
               mode="desktop"
               href={item.kind === 'contact' ? outlookUrl : undefined}
               entranceDelayMs={idx * 22}
+              onSelect={setSelectedIconId}
               onOpen={handleOpenIcon}
               onMove={handleMoveIcon}
             />
@@ -259,7 +295,10 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
         </div>
 
         {/* Mobile structured portrait backdrop + touch icon grid */}
-        <div className="md:hidden pt-10 pb-28 px-4 flex flex-col items-center gap-6">
+        <div
+          data-desktop-canvas="true"
+          className="md:hidden pt-10 pb-28 px-4 flex flex-col items-center gap-6"
+        >
           <div className="text-center space-y-1 px-3 py-1.5">
             <div className="font-sans text-sm font-extrabold tracking-[0.12em] uppercase text-[#111111]">
               {data.personal.name} {data.personal.surname}
@@ -269,16 +308,24 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
             </p>
           </div>
 
-          <div className="grid grid-cols-3 gap-x-2 gap-y-5 w-full max-w-[356px] place-items-start justify-items-center">
+          <div
+            data-desktop-canvas="true"
+            className="grid grid-cols-3 gap-x-2 gap-y-5 w-full max-w-[356px] place-items-start justify-items-center"
+          >
             {items.map((item, idx) => (
               <DesktopIcon
                 key={item.id}
                 item={item}
                 position={item.defaultPosition}
-                active={windows.some((w) => w.kind === item.kind)}
+                active={windows.some(
+                  (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
+                )}
+                selected={selectedIconId === item.id}
+                accentColor={accentColor}
                 mode="mobile"
                 href={item.kind === 'contact' ? outlookUrl : undefined}
                 entranceDelayMs={idx * 20}
+                onSelect={setSelectedIconId}
                 onOpen={handleOpenIcon}
                 onMove={handleMoveIcon}
               />
@@ -294,10 +341,14 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
           win={win}
           isTop={win.id === topWindowId}
           isMobile={isMobile}
+          viewportWidth={viewport.width}
           onFocus={(id) => setWindows((prev) => focusWindowState(prev, id))}
           onClose={(id) => setWindows((prev) => closeWindowState(prev, id))}
           onMinimize={(id) => setWindows((prev) => minimizeWindowState(prev, id))}
           onMove={(id, x, y) => setWindows((prev) => moveWindowState(prev, id, x, y, viewport))}
+          onResize={(id, width, height) =>
+            setWindows((prev) => resizeWindowState(prev, id, width, height, viewport))
+          }
           onToggleMaximize={(id) => setWindows((prev) => toggleMaximizeWindowState(prev, id))}
         >
           <WindowContents
@@ -315,6 +366,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
         minimizedWindows={minimizedWindows}
         githubUrl={data.personal.github}
         linkedinUrl={data.personal.linkedin}
+        dockConfig={data.settings?.dockConfig}
         onOpenWindow={handleOpenWindow}
         onRestoreWindow={(id) => setWindows((prev) => restoreWindowState(prev, id))}
         onResetIcons={handleResetIcons}

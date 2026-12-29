@@ -9,6 +9,8 @@ import {
   normalizeStatusBlocks,
 } from './normalizers';
 
+import { normalizeSiteSettings, safeAssetUrl } from './siteSettings';
+
 export interface PortfolioRawRows {
   profile?: Record<string, any> | null;
   education?: Record<string, any>[] | null;
@@ -20,6 +22,7 @@ export interface PortfolioRawRows {
   achievements?: Record<string, any>[] | null;
   languages?: Record<string, any>[] | null;
   statusItems?: Record<string, any>[] | null;
+  siteSettings?: Record<string, any> | null;
 }
 
 /** Allow only http:// and https:// URLs for external links rendered in href attributes. */
@@ -204,6 +207,7 @@ export function applyPortfolioRowsToData(
         ...normalized,
         githubUrl: safeHttpUrl(normalized.githubUrl, 'https://github.com/peddishiva'),
         liveUrl: normalized.liveUrl ? safeHttpUrl(normalized.liveUrl, '') || undefined : undefined,
+        imageUrl: normalized.imageUrl ? safeAssetUrl(normalized.imageUrl, '') || undefined : undefined,
       };
     });
   }
@@ -294,6 +298,34 @@ export function applyPortfolioRowsToData(
   // 10. Languages -> N LANGUAGES icon + Languages window
   if (Array.isArray(rows.languages) && rows.languages.length > 0) {
     result.signals.languages = normalizeLanguages(rows.languages);
+  }
+
+  // 11. Site settings -> wallpaper, resume PDF, accent color, icon/dock overrides, safe UI copy
+  const settings = normalizeSiteSettings(rows.siteSettings ?? null);
+  result.settings = settings;
+  if (settings.uiCopy.aboutHeadline) {
+    result.about.headline = settings.uiCopy.aboutHeadline;
+  }
+  if (settings.uiCopy.projectsHeadline) {
+    result.projects.headline = settings.uiCopy.projectsHeadline;
+  }
+  if (settings.uiCopy.projectsSupportingText) {
+    result.projects.supportingText = settings.uiCopy.projectsSupportingText;
+  }
+  if (settings.uiCopy.toolkitHeadline) {
+    result.toolkit.headline = settings.uiCopy.toolkitHeadline;
+  }
+  if (settings.uiCopy.experienceHeadline) {
+    result.experience.headline = settings.uiCopy.experienceHeadline;
+  }
+  if (settings.uiCopy.communityHeadline) {
+    result.community.headline = settings.uiCopy.communityHeadline;
+  }
+  if (settings.uiCopy.credentialsHeadline) {
+    result.signals.headline = settings.uiCopy.credentialsHeadline;
+  }
+  if (settings.uiCopy.primaryFocus && settings.uiCopy.primaryFocus.length > 0) {
+    result.about.primaryFocus = settings.uiCopy.primaryFocus;
   }
 
   return result;

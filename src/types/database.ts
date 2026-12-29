@@ -160,6 +160,7 @@ export interface Database {
           technologies: string[];
           github_url: string | null;
           live_url: string | null;
+          image_url?: string | null;
           facts: Json;
           metrics: Json;
           architecture: Json;
@@ -179,6 +180,7 @@ export interface Database {
           technologies?: string[];
           github_url?: string | null;
           live_url?: string | null;
+          image_url?: string | null;
           facts?: Json;
           metrics?: Json;
           architecture?: Json;
@@ -198,6 +200,7 @@ export interface Database {
           technologies?: string[];
           github_url?: string | null;
           live_url?: string | null;
+          image_url?: string | null;
           facts?: Json;
           metrics?: Json;
           architecture?: Json;
@@ -423,6 +426,41 @@ export interface Database {
           metadata?: string | null;
           display_order?: number;
           is_published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+      };
+      site_settings: {
+        Row: {
+          id: string;
+          wallpaper_url: string | null;
+          resume_url: string | null;
+          accent_color: string | null;
+          icon_overrides: Json;
+          dock_config: Json;
+          ui_copy: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          wallpaper_url?: string | null;
+          resume_url?: string | null;
+          accent_color?: string | null;
+          icon_overrides?: Json;
+          dock_config?: Json;
+          ui_copy?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          wallpaper_url?: string | null;
+          resume_url?: string | null;
+          accent_color?: string | null;
+          icon_overrides?: Json;
+          dock_config?: Json;
+          ui_copy?: Json;
           created_at?: string;
           updated_at?: string;
         };

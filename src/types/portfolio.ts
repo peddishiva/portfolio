@@ -12,3 +12,5 @@ export type AchievementRow = Database['public']['Tables']['achievements']['Row']
 export type LanguageRow = Database['public']['Tables']['languages']['Row'];
 export type StatusItemRow = Database['public']['Tables']['status_items']['Row'];
 export type AdminUserRow = Database['public']['Tables']['admin_users']['Row'];
+export type SiteSettingsRow = Database['public']['Tables']['site_settings']['Row'];
+

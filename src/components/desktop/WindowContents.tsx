@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  FileText,
   Github,
   Globe,
   GraduationCap,
@@ -115,6 +116,17 @@ const ProjectDetailView: React.FC<{ project: ProjectItem }> = ({ project }) => {
           )}
         </div>
       </div>
+
+      {/* Optional project screenshot / banner */}
+      {project.imageUrl && (
+        <div className="overflow-hidden rounded-xl border border-black/10 bg-black/[0.02]">
+          <img
+            src={project.imageUrl}
+            alt={`${project.title} preview`}
+            className="w-full max-h-[280px] object-cover object-center"
+          />
+        </div>
+      )}
 
       {/* Visual pipeline ribbon */}
       {project.visualFlow.length > 0 && (
@@ -287,6 +299,15 @@ const ProjectsIndexView: React.FC<{
           onClick={() => onOpenProject(proj)}
           className="group text-left p-5 rounded-xl border border-black/10 bg-black/[0.02] hover:bg-black/[0.05] transition-colors space-y-3"
         >
+          {proj.imageUrl && (
+            <div className="-mx-1 -mt-1 overflow-hidden rounded-lg border border-black/8 bg-white">
+              <img
+                src={proj.imageUrl}
+                alt={`${proj.title} screenshot`}
+                className="w-full h-28 object-cover object-center"
+              />
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-zinc-500">
             <span className="truncate">
               {proj.number} · {proj.category}
@@ -389,6 +410,21 @@ const AboutView: React.FC<{ data: PortfolioData }> = ({ data }) => (
         ))}
       </div>
     </div>
+
+    {data.settings?.resumeUrl && (
+      <div className="pt-2">
+        <a
+          href={data.settings.resumeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#111111] text-white font-mono text-[11px] uppercase tracking-wider hover:opacity-90 transition-opacity"
+        >
+          <FileText className="w-3.5 h-3.5" />
+          Download Resume (PDF)
+          <ArrowUpRight className="w-3.5 h-3.5" />
+        </a>
+      </div>
+    )}
   </div>
 );
 
@@ -826,6 +862,18 @@ const ContactView: React.FC<{ data: PortfolioData }> = ({ data }) => {
           <Github className="w-3.5 h-3.5" />
           GitHub
         </a>
+
+        {data.settings?.resumeUrl && (
+          <a
+            href={data.settings.resumeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-black/12 dark:border-white/15 text-xs font-medium hover:bg-black/[0.05] dark:hover:bg-white/[0.08] transition-colors"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Resume
+          </a>
+        )}
       </div>
 
       {/* Mail composer form */}

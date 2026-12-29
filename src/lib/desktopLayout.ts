@@ -54,6 +54,12 @@ export interface DesktopItem {
   labelTone: 'dark' | 'light';
   /** Reference ID for project item, credential item, or toolkit category. */
   refId?: string;
+  /** Optional admin-configured custom thumbnail image URL. */
+  imageUrl?: string;
+  /** Optional admin-configured visibility flag. */
+  hidden?: boolean;
+  /** Optional admin-configured display order. */
+  order?: number;
 }
 
 export interface LaunchOriginRect {
@@ -240,7 +246,52 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     labelTone: 'dark',
   });
 
-  return items;
+  const overrides = data.settings?.iconOverrides ?? {};
+  const merged = items.map((item, idx) => {
+    const ov = overrides[item.id];
+    if (!ov) {
+      return { ...item, hidden: false, order: idx };
+    }
+    return {
+      ...item,
+      label: ov.label || item.label,
+      subtitle: ov.subtitle || item.subtitle,
+      imageUrl: ov.imageUrl || undefined,
+      hidden: Boolean(ov.hidden),
+      order: typeof ov.order === 'number' ? ov.order : idx,
+    };
+  });
+
+  merged.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  return merged.filter((item) => !item.hidden);
+}
+
+/**
+ * Returns ALL desktop icons (including hidden ones) with admin overrides applied,
+ * preserving display order so the admin Desktop Editor can toggle visibility & reorder.
+ */
+export function buildAllDesktopItemsWithOverrides(data: PortfolioData): DesktopItem[] {
+  const withoutFilterData: PortfolioData = {
+    ...data,
+    settings: data.settings
+      ? {
+          ...data.settings,
+          iconOverrides: Object.fromEntries(
+            Object.entries(data.settings.iconOverrides).map(([id, ov]) => [
+              id,
+              { ...ov, hidden: false },
+            ])
+          ),
+        }
+      : undefined,
+  };
+  const base = buildDesktopItems(withoutFilterData);
+  const overrides = data.settings?.iconOverrides ?? {};
+  return base.map((item, idx) => ({
+    ...item,
+    hidden: Boolean(overrides[item.id]?.hidden),
+    order: typeof overrides[item.id]?.order === 'number' ? overrides[item.id]!.order : idx,
+  }));
 }
 
 export function buildDefaultPositions(items: DesktopItem[]): Record<string, DesktopPosition> {
@@ -421,6 +472,61 @@ export function toggleMaximizeWindowState(
   return windows.map((w) =>
     w.id === id ? { ...w, maximized: !w.maximized, zIndex: nextZ } : w
   );
+}
+
+export const MIN_WINDOW_WIDTH = 360;
+export const MIN_WINDOW_HEIGHT = 280;
+
+export function resizeWindowState(
+  windows: DesktopWindowState[],
+  id: string,
+  width: number,
+  height: number,
+  viewport: ViewportBounds
+): DesktopWindowState[] {
+  return windows.map((w) => {
+    if (w.id !== id || w.maximized) return w;
+    const maxW = Math.max(MIN_WINDOW_WIDTH, viewport.width - 24);
+    const maxH = Math.max(MIN_WINDOW_HEIGHT, viewport.height - 110);
+    const nextWidth = Math.round(Math.min(maxW, Math.max(MIN_WINDOW_WIDTH, width)));
+    const nextHeight = Math.round(Math.min(maxH, Math.max(MIN_WINDOW_HEIGHT, height)));
+    const clamped = clampWindowPosition(w.x, w.y, nextWidth, viewport);
+    return {
+      ...w,
+      width: nextWidth,
+      height: nextHeight,
+      x: clamped.x,
+      y: clamped.y,
+    };
+  });
+}
+
+export function clampAllWindowsToViewport(
+  windows: DesktopWindowState[],
+  viewport: ViewportBounds
+): DesktopWindowState[] {
+  const maxW = Math.max(320, viewport.width - 32);
+  const maxH = Math.max(260, viewport.height - 116);
+  let changed = false;
+
+  const next = windows.map((w) => {
+    if (w.maximized) return w;
+    const width = Math.min(w.width, maxW);
+    const height = Math.min(w.height, maxH);
+    const clamped = clampWindowPosition(w.x, w.y, width, viewport);
+    if (
+      width !== w.width ||
+      height !== w.height ||
+      clamped.x !== w.x ||
+      clamped.y !== w.y
+    ) {
+      changed = true;
+      return { ...w, width, height, x: clamped.x, y: clamped.y };
+    }
+    return w;
+  });
+
+  return changed ? next : windows;
 }
 
 export function isDragDistanceExceeded(

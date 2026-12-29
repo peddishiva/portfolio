@@ -38,6 +38,7 @@ export async function getClientPortfolioData(): Promise<PortfolioData> {
       safeFetch(supabase.from('achievements').select('*').eq('is_published', true).order('display_order', { ascending: true })),
       safeFetch(supabase.from('languages').select('*').eq('is_published', true).order('display_order', { ascending: true })),
       safeFetch(supabase.from('status_items').select('*').eq('is_published', true).order('display_order', { ascending: true })),
+      safeFetch(supabase.from('site_settings').select('*').eq('id', 'default').maybeSingle()),
     ]);
 
     const results = await Promise.race([queryPromise, timeoutPromise]);
@@ -56,6 +57,7 @@ export async function getClientPortfolioData(): Promise<PortfolioData> {
       achievementsRes,
       languagesRes,
       statusRes,
+      siteSettingsRes,
     ] = results;
 
     return applyPortfolioRowsToData(fallbackData, {
@@ -69,6 +71,7 @@ export async function getClientPortfolioData(): Promise<PortfolioData> {
       achievements: achievementsRes?.data ?? null,
       languages: languagesRes?.data ?? null,
       statusItems: statusRes?.data ?? null,
+      siteSettings: siteSettingsRes?.data ?? null,
     });
   } catch (err) {
     console.error('Error fetching data from Supabase client:', err);

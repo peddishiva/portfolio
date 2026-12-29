@@ -28,6 +28,7 @@ export interface ProjectItem {
   verifiedFacts: string[];
   githubUrl: string;
   liveUrl?: string;
+  imageUrl?: string;
   architectureTabs: ProjectArchitectureTab[];
   visualFlow: string[];
 }
@@ -203,4 +204,39 @@ export interface PortfolioData {
     linkedin: string;
     github: string;
   };
+  settings?: SiteSettings;
 }
+
+export interface DesktopIconOverride {
+  label?: string;
+  subtitle?: string;
+  hidden?: boolean;
+  order?: number;
+  imageUrl?: string;
+}
+
+export interface DockConfig {
+  hiddenIds: string[];
+  order: string[];
+}
+
+export interface SiteUiCopy {
+  aboutHeadline?: string;
+  projectsHeadline?: string;
+  projectsSupportingText?: string;
+  toolkitHeadline?: string;
+  experienceHeadline?: string;
+  communityHeadline?: string;
+  credentialsHeadline?: string;
+  primaryFocus?: string[];
+}
+
+export interface SiteSettings {
+  wallpaperUrl: string;
+  resumeUrl?: string;
+  accentColor: string;
+  iconOverrides: Record<string, DesktopIconOverride>;
+  dockConfig: DockConfig;
+  uiCopy: SiteUiCopy;
+}
+

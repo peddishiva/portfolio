@@ -1,0 +1,231 @@
+import type { DesktopIconOverride, DockConfig, SiteSettings, SiteUiCopy } from '../types';
+
+export const DEFAULT_WALLPAPER_URL = '/assets/aistudio/left_view_a3c56bf9.png';
+
+export const SAFE_ACCENT_PRESETS = [
+  { label: 'Finder Blue', hex: '#1D6DF3' },
+  { label: 'Graphite', hex: '#111111' },
+  { label: 'Ocean Teal', hex: '#0F766E' },
+  { label: 'Studio Violet', hex: '#7C3AED' },
+  { label: 'Warm Amber', hex: '#C2410C' },
+] as const;
+
+export const DEFAULT_ACCENT_COLOR = SAFE_ACCENT_PRESETS[0].hex;
+
+const SAFE_ACCENT_SET = new Set<string>(SAFE_ACCENT_PRESETS.map((p) => p.hex.toUpperCase()));
+
+export interface DockCatalogItem {
+  id: string;
+  label: string;
+  group: 'stack' | 'apps' | 'social' | 'utility';
+  hideOnMobileDefault?: boolean;
+}
+
+export const DOCK_ITEMS_CATALOG: DockCatalogItem[] = [
+  { id: 'stack-py', label: 'Python & AI Core (Py)', group: 'stack', hideOnMobileDefault: true },
+  { id: 'stack-nl', label: 'NLP & Applied AI (Nl)', group: 'stack', hideOnMobileDefault: true },
+  { id: 'stack-fs', label: 'Full-Stack & APIs (Fs)', group: 'stack', hideOnMobileDefault: true },
+  { id: 'stack-n8n', label: 'Automation & n8n', group: 'stack', hideOnMobileDefault: true },
+  { id: 'app-projects', label: 'Projects', group: 'apps' },
+  { id: 'app-about', label: 'About Me', group: 'apps' },
+  { id: 'app-experience', label: 'Experience', group: 'apps' },
+  { id: 'app-credentials', label: 'Credentials', group: 'apps' },
+  { id: 'social-github', label: 'GitHub', group: 'social' },
+  { id: 'social-linkedin', label: 'LinkedIn', group: 'social', hideOnMobileDefault: true },
+  { id: 'app-mail', label: 'Mail Me', group: 'social' },
+  { id: 'util-tidy', label: 'Tidy Desktop', group: 'utility', hideOnMobileDefault: true },
+];
+
+export const DEFAULT_DOCK_ORDER: string[] = DOCK_ITEMS_CATALOG.map((item) => item.id);
+const VALID_DOCK_ID_SET = new Set<string>(DEFAULT_DOCK_ORDER);
+
+export const DEFAULT_SITE_SETTINGS: SiteSettings = {
+  wallpaperUrl: DEFAULT_WALLPAPER_URL,
+  resumeUrl: undefined,
+  accentColor: DEFAULT_ACCENT_COLOR,
+  iconOverrides: {},
+  dockConfig: {
+    hiddenIds: [],
+    order: [...DEFAULT_DOCK_ORDER],
+  },
+  uiCopy: {},
+};
+
+/**
+ * Validates image/asset/document URLs: allows safe relative /assets/ paths or http(s):// URLs.
+ * Rejects javascript:, data:, vbscript:, protocol-relative //, and malformed URLs.
+ */
+export function safeAssetUrl(raw: unknown, fallback = ''): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+
+  if (trimmed.startsWith('/assets/') && !trimmed.includes('..') && !trimmed.startsWith('//')) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function sanitizeAccentColor(raw: unknown): string {
+  if (typeof raw !== 'string') return DEFAULT_ACCENT_COLOR;
+  const upper = raw.trim().toUpperCase();
+  if (SAFE_ACCENT_SET.has(upper)) {
+    return upper;
+  }
+  return DEFAULT_ACCENT_COLOR;
+}
+
+function sanitizeText(raw: unknown, maxLen: number): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  return trimmed.slice(0, maxLen);
+}
+
+export function normalizeIconOverrides(raw: unknown): Record<string, DesktopIconOverride> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const result: Record<string, DesktopIconOverride> = {};
+
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const safeKey = key.trim().slice(0, 64);
+    if (!safeKey || !/^[a-zA-Z0-9_-]+$/.test(safeKey)) continue;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+
+    const v = value as Record<string, unknown>;
+    const override: DesktopIconOverride = {};
+    const label = sanitizeText(v.label, 42);
+    const subtitle = sanitizeText(v.subtitle, 48);
+    const imageUrl = safeAssetUrl(v.imageUrl, '');
+
+    if (label) override.label = label;
+    if (subtitle) override.subtitle = subtitle;
+    if (typeof v.hidden === 'boolean') override.hidden = v.hidden;
+    if (typeof v.order === 'number' && Number.isFinite(v.order)) {
+      override.order = Math.max(0, Math.min(999, Math.round(v.order)));
+    }
+    if (imageUrl) override.imageUrl = imageUrl;
+
+    if (Object.keys(override).length > 0) {
+      result[safeKey] = override;
+    }
+  }
+
+  return result;
+}
+
+export function normalizeDockConfig(raw: unknown): DockConfig {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER] };
+  }
+  const obj = raw as Record<string, unknown>;
+
+  const hiddenIds: string[] = Array.isArray(obj.hiddenIds)
+    ? Array.from(
+        new Set(
+          obj.hiddenIds
+            .map((id) => (typeof id === 'string' ? id.trim() : ''))
+            .filter((id) => VALID_DOCK_ID_SET.has(id))
+        )
+      )
+    : [];
+
+  const providedOrder: string[] = Array.isArray(obj.order)
+    ? Array.from(
+        new Set(
+          obj.order
+            .map((id) => (typeof id === 'string' ? id.trim() : ''))
+            .filter((id) => VALID_DOCK_ID_SET.has(id))
+        )
+      )
+    : [];
+
+  const mergedOrder = [...providedOrder];
+  for (const id of DEFAULT_DOCK_ORDER) {
+    if (!mergedOrder.includes(id)) mergedOrder.push(id);
+  }
+
+  return {
+    hiddenIds,
+    order: mergedOrder,
+  };
+}
+
+export function normalizeUiCopy(raw: unknown): SiteUiCopy {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const obj = raw as Record<string, unknown>;
+  const uiCopy: SiteUiCopy = {};
+
+  const aboutHeadline = sanitizeText(obj.aboutHeadline, 120);
+  const projectsHeadline = sanitizeText(obj.projectsHeadline, 120);
+  const projectsSupportingText = sanitizeText(obj.projectsSupportingText, 240);
+  const toolkitHeadline = sanitizeText(obj.toolkitHeadline, 120);
+  const experienceHeadline = sanitizeText(obj.experienceHeadline, 120);
+  const communityHeadline = sanitizeText(obj.communityHeadline, 120);
+  const credentialsHeadline = sanitizeText(obj.credentialsHeadline, 120);
+
+  if (aboutHeadline) uiCopy.aboutHeadline = aboutHeadline;
+  if (projectsHeadline) uiCopy.projectsHeadline = projectsHeadline;
+  if (projectsSupportingText) uiCopy.projectsSupportingText = projectsSupportingText;
+  if (toolkitHeadline) uiCopy.toolkitHeadline = toolkitHeadline;
+  if (experienceHeadline) uiCopy.experienceHeadline = experienceHeadline;
+  if (communityHeadline) uiCopy.communityHeadline = communityHeadline;
+  if (credentialsHeadline) uiCopy.credentialsHeadline = credentialsHeadline;
+
+  if (Array.isArray(obj.primaryFocus)) {
+    const focus = obj.primaryFocus
+      .map((item) => sanitizeText(item, 48))
+      .filter((item): item is string => Boolean(item))
+      .slice(0, 12);
+    if (focus.length > 0) uiCopy.primaryFocus = focus;
+  }
+
+  return uiCopy;
+}
+
+export function normalizeSiteSettings(raw: unknown): SiteSettings {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      ...DEFAULT_SITE_SETTINGS,
+      iconOverrides: {},
+      dockConfig: { hiddenIds: [], order: [...DEFAULT_DOCK_ORDER] },
+      uiCopy: {},
+    };
+  }
+
+  const row = raw as Record<string, unknown>;
+  const wallpaperUrl = safeAssetUrl(
+    row.wallpaper_url ?? row.wallpaperUrl,
+    DEFAULT_WALLPAPER_URL
+  );
+  const resumeUrlRaw = safeAssetUrl(row.resume_url ?? row.resumeUrl, '');
+  const accentColor = sanitizeAccentColor(row.accent_color ?? row.accentColor);
+  const iconOverrides = normalizeIconOverrides(row.icon_overrides ?? row.iconOverrides);
+  const dockConfig = normalizeDockConfig(row.dock_config ?? row.dockConfig);
+  const uiCopy = normalizeUiCopy(row.ui_copy ?? row.uiCopy);
+
+  return {
+    wallpaperUrl,
+    resumeUrl: resumeUrlRaw || undefined,
+    accentColor,
+    iconOverrides,
+    dockConfig,
+    uiCopy,
+  };
+}
+
+export function getOrderedVisibleDockIds(
+  dockConfig?: DockConfig | null
+): string[] {
+  const normalized = normalizeDockConfig(dockConfig ?? null);
+  const hiddenSet = new Set(normalized.hiddenIds);
+  return normalized.order.filter((id) => !hiddenSet.has(id));
+}
