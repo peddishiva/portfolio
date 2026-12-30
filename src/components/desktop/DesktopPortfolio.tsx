@@ -72,9 +72,10 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
 
   useEffect(() => {
     const syncViewport = () => {
-      const vv = window.visualViewport;
-      const w = Math.round(vv?.width || window.innerWidth);
-      const h = Math.round(vv?.height || window.innerHeight);
+      // Use the CSS layout viewport (not visualViewport) so trackpad pinch-to-zoom
+      // never shrinks/clamps open windows or flips desktop mode into mobile mode.
+      const w = Math.round(window.innerWidth);
+      const h = Math.round(window.innerHeight);
       const next = { width: w, height: h };
       setViewport(next);
       setIsMobile(w < 768);
@@ -88,13 +89,11 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
     syncViewport();
     window.addEventListener('resize', syncViewport);
     window.addEventListener('orientationchange', syncViewport);
-    window.visualViewport?.addEventListener('resize', syncViewport);
     motionQuery.addEventListener('change', onMotionChange);
 
     return () => {
       window.removeEventListener('resize', syncViewport);
       window.removeEventListener('orientationchange', syncViewport);
-      window.visualViewport?.removeEventListener('resize', syncViewport);
       motionQuery.removeEventListener('change', onMotionChange);
     };
   }, []);
@@ -212,6 +211,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   const handlePointerMoveStage = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (isMobile || reducedMotion || e.pointerType === 'touch') return;
+      if ((window.visualViewport?.scale ?? 1) > 1.01) return;
       parallaxTargetRef.current = {
         x: (e.clientX / (viewport.width || 1440) - 0.5) * -10,
         y: (e.clientY / (viewport.height || 900) - 0.5) * -8,

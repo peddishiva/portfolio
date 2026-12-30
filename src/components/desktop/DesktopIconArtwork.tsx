@@ -86,6 +86,147 @@ const DesktopIconArtworkInner: React.FC<{
         </div>
       );
 
+    case 'simpbook':
+      return (
+        <div
+          className={`${baseFrame} bg-gradient-to-br from-[#F59E0B] via-[#D97706] to-[#9A3412] border border-amber-950/20 flex flex-col justify-between p-1.5 text-white`}
+        >
+          {/* Ledger spine strip */}
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 w-[6px] bg-[#7C2D12]/80"
+          />
+          {/* Crimson bookmark tab */}
+          <span
+            aria-hidden="true"
+            className="absolute top-0 right-2 w-[6px] h-[11px] bg-rose-600 rounded-b-[1px]"
+          />
+          <div className="relative z-10 pl-[5px] flex items-center justify-between whitespace-nowrap">
+            <span className="font-mono text-[5.5px] tracking-[0.1em] text-amber-100 leading-none">
+              KHATA
+            </span>
+          </div>
+          <div className="relative z-10 pl-[5px] my-auto flex flex-col items-center justify-center rounded-[2px] bg-[#FFFDF7]/95 text-[#9A3412] py-1.5 px-1 shadow-[0_1px_2px_rgba(67,20,7,0.22)]">
+            <span className="font-sans text-[19px] font-black leading-none tracking-tight">
+              ₹
+            </span>
+            <div className="mt-1 w-full space-y-[2.5px]">
+              <div className="h-[1.5px] w-full bg-amber-300/90" />
+              <div className="h-[1.5px] w-3/4 bg-amber-200/90" />
+            </div>
+          </div>
+          <div className="relative z-10 pl-[5px] flex items-center justify-between font-mono text-[5.5px] leading-none text-amber-100">
+            <span>LEDGER</span>
+            <span className="font-bold text-white">APP</span>
+          </div>
+        </div>
+      );
+
+    case 'job-radar':
+      return (
+        <div
+          className={`${baseFrame} bg-gradient-to-br from-[#0F2430] via-[#0B1922] to-[#060E14] border border-emerald-400/20 flex flex-col justify-between p-1.5 text-white`}
+        >
+          <div className="flex items-center justify-between gap-1 whitespace-nowrap">
+            <span className="font-mono text-[5.5px] tracking-[0.1em] text-emerald-300 leading-none">
+              JOB · RADAR
+            </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+          </div>
+          <div className="flex items-center gap-1.5 my-auto">
+            <svg viewBox="0 0 40 40" className="w-7 h-7 shrink-0" aria-hidden="true">
+              <circle cx="20" cy="20" r="17" fill="#10B981" fillOpacity="0.1" stroke="#34D399" strokeWidth="1" strokeOpacity="0.45" />
+              <circle cx="20" cy="20" r="11" fill="none" stroke="#34D399" strokeWidth="1" strokeOpacity="0.6" />
+              <circle cx="20" cy="20" r="5" fill="none" stroke="#6EE7B7" strokeWidth="1" strokeOpacity="0.7" />
+              <path d="M20 20L20 3A17 17 0 0 1 34.7 11.5Z" fill="#34D399" fillOpacity="0.38" />
+              <line x1="20" y1="20" x2="34.7" y2="11.5" stroke="#A7F3D0" strokeWidth="1.4" strokeLinecap="round" />
+              <circle cx="29" cy="12" r="2.4" fill="#6EE7B7" />
+              <circle cx="13" cy="27" r="1.8" fill="#34D399" />
+              <circle cx="20" cy="20" r="2" fill="#FFFFFF" />
+            </svg>
+            <div className="flex-1 min-w-0 space-y-[3px]">
+              <div className="h-[2.5px] w-full rounded-[1px] bg-emerald-300/80" />
+              <div className="h-[2px] w-4/5 rounded-[1px] bg-white/45" />
+              <div className="h-[2px] w-3/5 rounded-[1px] bg-emerald-400/50" />
+            </div>
+          </div>
+          <div className="flex items-center justify-between font-mono text-[5.5px] leading-none text-emerald-100/80">
+            <span>MONITOR</span>
+            <span className="font-semibold text-emerald-300">LIVE</span>
+          </div>
+        </div>
+      );
+
+    case 'zunesha':
+      return (
+        <div
+          className={`${baseFrame} bg-gradient-to-br from-[#6366F1] via-[#4338CA] to-[#1E1B4B] border border-indigo-200/20 flex flex-col justify-between p-1.5 text-white`}
+        >
+          <div className="flex items-center justify-between whitespace-nowrap">
+            <span className="font-mono text-[5.5px] tracking-[0.1em] text-indigo-100 leading-none">
+              FOCUS
+            </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-indigo-200/90" />
+          </div>
+          <div className="my-auto flex items-center justify-center">
+            <svg viewBox="0 0 48 48" className="w-9 h-9" aria-hidden="true">
+              <circle cx="24" cy="24" r="18" fill="#FFFFFF" fillOpacity="0.1" stroke="#E0E7FF" strokeWidth="1.2" strokeOpacity="0.55" />
+              <path d="M16 12h16M16 36h16" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" />
+              <path
+                d="M18 13c0 5.5 6 8.2 6 11s-6 5.5-6 11h12c0-5.5-6-8.2-6-11s6-5.5 6-11H18Z"
+                fill="#FFFFFF"
+                fillOpacity="0.94"
+              />
+              <path d="M20 33.4h8c-.5-2.6-2.4-3.8-4-4.9-1.6 1.1-3.5 2.3-4 4.9Z" fill="#4338CA" />
+            </svg>
+          </div>
+          <div className="flex items-center justify-between font-mono text-[5.5px] leading-none text-indigo-100">
+            <span>ZUNESHA</span>
+            <span className="font-semibold text-white">APP</span>
+          </div>
+        </div>
+      );
+
+    case 'autodevops':
+      return (
+        <div
+          className={`${baseFrame} bg-gradient-to-br from-[#133243] via-[#0C212E] to-[#07131A] border border-cyan-300/20 flex flex-col justify-between p-1.5 text-white`}
+        >
+          <div className="flex items-center justify-between whitespace-nowrap">
+            <span className="font-mono text-[5.5px] tracking-[0.08em] text-cyan-200 leading-none">
+              CI · CD
+            </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+          </div>
+          <div className="my-auto flex items-center justify-center">
+            <svg viewBox="0 0 40 40" className="w-7 h-7" aria-hidden="true">
+              <polygon
+                points="20,3 34,11 34,29 20,37 6,29 6,11"
+                fill="#0EA5E9"
+                fillOpacity="0.16"
+                stroke="#38BDF8"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M13 20a7 7 0 0 1 12-4.6M27 20a7 7 0 0 1-12 4.6"
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+              <polygon points="26,12 27,17 21.5,15.5" fill="#38BDF8" />
+              <polygon points="14,28 13,23 18.5,24.5" fill="#38BDF8" />
+              <circle cx="20" cy="20" r="2.4" fill="#FFFFFF" />
+            </svg>
+          </div>
+          <div className="flex items-center justify-between font-mono text-[5.5px] leading-none text-cyan-100/90">
+            <span>n8n</span>
+            <span className="font-semibold text-white">OPS</span>
+          </div>
+        </div>
+      );
+
     case 'jarvis':
       return (
         <div className={`${baseFrame} bg-[#070912] flex items-center justify-center text-white`}>

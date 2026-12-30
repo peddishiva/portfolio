@@ -18,6 +18,10 @@ export const DOCK_ICON_SIZE_MAX = 64;
 
 export const BUILTIN_DESKTOP_ICON_IDS = [
   'icon-proj-1',
+  'icon-simpbook',
+  'icon-job-radar',
+  'icon-zunesha',
+  'icon-autodevops',
   'icon-exp-1',
   'icon-proj-2',
   'icon-credentials',
@@ -249,6 +253,10 @@ const VALID_WINDOW_KINDS = new Set([
 const VALID_ARTWORK_VARIANTS = new Set([
   'call-auditor',
   'career-advisor',
+  'simpbook',
+  'job-radar',
+  'zunesha',
+  'autodevops',
   'jarvis',
   'fraud-detector',
   'infosys',

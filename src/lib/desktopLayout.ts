@@ -15,6 +15,10 @@ export type DesktopWindowKind =
 export type DesktopArtworkVariant =
   | 'call-auditor'
   | 'career-advisor'
+  | 'simpbook'
+  | 'job-radar'
+  | 'zunesha'
+  | 'autodevops'
   | 'jarvis'
   | 'fraud-detector'
   | 'infosys'
@@ -89,6 +93,10 @@ export const CUSTOM_ICON_ARTWORK_OPTIONS: {
   { value: 'about', label: 'Document Card' },
   { value: 'career-advisor', label: 'Blue App Card' },
   { value: 'call-auditor', label: 'Dark Audio Card' },
+  { value: 'simpbook', label: 'Simpbook Ledger Card' },
+  { value: 'job-radar', label: 'Job Radar Monitor' },
+  { value: 'zunesha', label: 'Zunesha Focus Card' },
+  { value: 'autodevops', label: 'AutoDevOps Pipeline' },
   { value: 'jarvis', label: 'Orb Glow Icon' },
   { value: 'fraud-detector', label: 'Chart Sheet' },
   { value: 'infosys', label: 'Royal Blue Tile' },
@@ -172,23 +180,85 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
   const projects = data.projects.items;
   const projectMap = new Map(projects.map((p) => [p.id, p]));
 
-  const p1 = projectMap.get('proj-1') ?? projects[0];
-  const p2 = projectMap.get('proj-2') ?? projects[1];
+  const findProjectByKeywords = (
+    keywords: string[],
+    fallbackId?: string,
+    fallbackIndex?: number,
+    githubKeywords?: string[]
+  ) => {
+    const byKeyword = projects.find((p) => {
+      const title = p.title.toLowerCase();
+      return keywords.some((kw) => title.includes(kw));
+    });
+    if (byKeyword) return byKeyword;
+    if (githubKeywords?.length) {
+      const byRepo = projects.find((p) => {
+        const gh = (p.githubUrl ?? '').toLowerCase();
+        return githubKeywords.some((kw) => gh.includes(kw));
+      });
+      if (byRepo) return byRepo;
+    }
+    if (fallbackId) {
+      const byId = projectMap.get(fallbackId);
+      if (byId) return byId;
+    }
+    return typeof fallbackIndex === 'number' ? projects[fallbackIndex] : undefined;
+  };
+
+  const shortDesktopTitle = (title: string) => {
+    const head = (title.split(/\s+[–—]\s+/)[0] ?? title).trim();
+    return head.length >= 4 ? head : title;
+  };
+
+  const callAuditor = findProjectByKeywords(['call auditor'], 'proj-1', 0, ['call-auditor']);
+  const careerAdvisor = findProjectByKeywords(['career advisor'], 'proj-2', 1, ['career-advisor']);
+  const simpbook = findProjectByKeywords(['simpbook', 'digital khata', 'khata'], 'proj-6', undefined, ['simpbook']);
+  const jobRadar = findProjectByKeywords(['job radar', 'job-radar'], undefined, undefined, ['/job-radar']);
+  const zunesha = findProjectByKeywords(['zunesha'], 'proj-5', undefined, ['/zunesha']);
+  const autoDevOps = findProjectByKeywords(['autodevops', 'auto devops'], 'proj-7', undefined, ['autodevops_ai', 'autodevops']);
 
   const items: DesktopItem[] = [];
 
   // Left inner cluster hugging the portrait profile
-  if (p1) {
+  if (callAuditor) {
     items.push({
       id: 'icon-proj-1',
-      label: p1.title,
+      label: callAuditor.title,
       subtitle: 'Speech & RAG',
       kind: 'project',
       artwork: 'call-auditor',
       shape: 'wide',
       defaultPosition: { x: 24, y: 21 },
       labelTone: 'dark',
-      refId: p1.id,
+      refId: callAuditor.id,
+    });
+  }
+
+  if (simpbook) {
+    items.push({
+      id: 'icon-simpbook',
+      label: simpbook.title,
+      subtitle: 'Smart Digital Khata',
+      kind: 'project',
+      artwork: 'simpbook',
+      shape: 'portrait',
+      defaultPosition: { x: 10, y: 20 },
+      labelTone: 'dark',
+      refId: simpbook.id,
+    });
+  }
+
+  if (zunesha) {
+    items.push({
+      id: 'icon-zunesha',
+      label: shortDesktopTitle(zunesha.title),
+      subtitle: 'Focus & Wellbeing',
+      kind: 'project',
+      artwork: 'zunesha',
+      shape: 'portrait',
+      defaultPosition: { x: 9, y: 54 },
+      labelTone: 'dark',
+      refId: zunesha.id,
     });
   }
 
@@ -204,7 +274,7 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     refId: 'exp-1',
   });
 
-  if (p2) {
+  if (careerAdvisor) {
     items.push({
       id: 'icon-proj-2',
       label: 'CAREER ADVISOR',
@@ -214,7 +284,35 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       shape: 'square',
       defaultPosition: { x: 26, y: 46 },
       labelTone: 'dark',
-      refId: p2.id,
+      refId: careerAdvisor.id,
+    });
+  }
+
+  if (jobRadar) {
+    items.push({
+      id: 'icon-job-radar',
+      label: shortDesktopTitle(jobRadar.title),
+      subtitle: 'Live Job Monitoring',
+      kind: 'project',
+      artwork: 'job-radar',
+      shape: 'wide',
+      defaultPosition: { x: 89, y: 17 },
+      labelTone: 'dark',
+      refId: jobRadar.id,
+    });
+  }
+
+  if (autoDevOps) {
+    items.push({
+      id: 'icon-autodevops',
+      label: shortDesktopTitle(autoDevOps.title),
+      subtitle: 'AI DevOps · n8n',
+      kind: 'project',
+      artwork: 'autodevops',
+      shape: 'square',
+      defaultPosition: { x: 90, y: 40 },
+      labelTone: 'dark',
+      refId: autoDevOps.id,
     });
   }
 

@@ -19,15 +19,18 @@ import {
 
 const DESKTOP_VIEWPORT = { width: 1440, height: 900 };
 
-test('buildDesktopItems maps only the 11 selected desktop icons and keeps positions clamped above dock', () => {
+test('buildDesktopItems maps the 14 selected desktop icons including Simpbook, Zunesha, and AutoDevOps AI', () => {
   const items = buildDesktopItems(portfolioData);
-  assert.equal(items.length, 11, `Expected 11 selected desktop icons, got ${items.length}`);
+  assert.equal(items.length, 14, `Expected 14 selected desktop icons, got ${items.length}`);
 
   const ids = new Set(items.map((item) => item.id));
   assert.equal(ids.size, items.length, 'Desktop item IDs must be unique');
 
   const expectedIds = [
     'icon-proj-1',
+    'icon-simpbook',
+    'icon-zunesha',
+    'icon-autodevops',
     'icon-exp-1',
     'icon-proj-2',
     'icon-credentials',
@@ -92,6 +95,67 @@ test('buildDesktopItems avoids pairwise overlaps and keeps center eye/nose/mouth
       item.defaultPosition.y > 25 &&
       item.defaultPosition.y < 57;
     assert.equal(inFaceZone, false, `${item.id} encroaches on the central face features`);
+  }
+});
+
+test('buildDesktopItems matches Call Auditor, Career Advisor, Simpbook, Job-Radar, Zunesha, and AutoDevOps AI with Supabase UUID order', () => {
+  const base = portfolioData.projects.items[0];
+  const uuidProjects = [
+    { ...base, id: 'uuid-simpbook', title: 'Simpbook – Smart Digital Khata', githubUrl: 'https://github.com/peddishiva/Simpbook-web' },
+    { ...base, id: 'uuid-call', title: 'AI Call Auditor', githubUrl: 'https://github.com/peddishiva/AI-Call-Auditor' },
+    { ...base, id: 'uuid-zunesha', title: 'Zunesha', githubUrl: 'https://github.com/peddishiva/Zunesha' },
+    { ...base, id: 'uuid-career', title: 'AI Career Advisor', githubUrl: 'https://github.com/peddishiva/AI-Career-Advisor' },
+    { ...base, id: 'uuid-radar', title: 'AI Job Radar – Intelligent Job Monitoring & Automation', githubUrl: 'https://github.com/peddishiva/Job-Radar' },
+    { ...base, id: 'uuid-devops', title: 'AutoDevOps AI – Intelligent DevOps Automation', githubUrl: 'https://github.com/peddishiva/AutoDevOps_AI-Automation' },
+  ];
+  const items = buildDesktopItems({
+    ...portfolioData,
+    projects: { ...portfolioData.projects, items: uuidProjects },
+  });
+
+  const callIcon = items.find((i) => i.id === 'icon-proj-1');
+  const simpbookIcon = items.find((i) => i.id === 'icon-simpbook');
+  const careerIcon = items.find((i) => i.id === 'icon-proj-2');
+  const radarIcon = items.find((i) => i.id === 'icon-job-radar');
+  const zuneshaIcon = items.find((i) => i.id === 'icon-zunesha');
+  const devopsIcon = items.find((i) => i.id === 'icon-autodevops');
+
+  assert.equal(callIcon?.artwork, 'call-auditor');
+  assert.equal(callIcon?.refId, 'uuid-call');
+  assert.equal(callIcon?.label, 'AI Call Auditor');
+
+  assert.equal(simpbookIcon?.artwork, 'simpbook');
+  assert.equal(simpbookIcon?.refId, 'uuid-simpbook');
+  assert.equal(simpbookIcon?.label, 'Simpbook – Smart Digital Khata');
+
+  assert.equal(careerIcon?.artwork, 'career-advisor');
+  assert.equal(careerIcon?.refId, 'uuid-career');
+
+  assert.equal(radarIcon?.artwork, 'job-radar');
+  assert.equal(radarIcon?.refId, 'uuid-radar');
+  assert.equal(radarIcon?.label, 'AI Job Radar');
+
+  assert.equal(zuneshaIcon?.artwork, 'zunesha');
+  assert.equal(zuneshaIcon?.refId, 'uuid-zunesha');
+  assert.equal(zuneshaIcon?.label, 'Zunesha');
+
+  assert.equal(devopsIcon?.artwork, 'autodevops');
+  assert.equal(devopsIcon?.refId, 'uuid-devops');
+  assert.equal(devopsIcon?.label, 'AutoDevOps AI');
+
+  for (let i = 0; i < items.length; i += 1) {
+    for (let j = i + 1; j < items.length; j += 1) {
+      const a = items[i];
+      const b = items[j];
+      const tooClose =
+        Math.abs(a.defaultPosition.x - b.defaultPosition.x) < 7.5 &&
+        Math.abs(a.defaultPosition.y - b.defaultPosition.y) < 10;
+      assert.equal(
+        tooClose,
+        false,
+        `Icons ${a.id} (${a.defaultPosition.x},${a.defaultPosition.y}) and ${b.id} (${b.defaultPosition.x},${b.defaultPosition.y}) overlap`
+      );
+    }
   }
 });
 

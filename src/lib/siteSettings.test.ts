@@ -258,7 +258,7 @@ test('normalizeIconOverrides sanitizes custom Home-Screen icons and clamps coord
 
 test('buildDesktopItems appends custom icons without altering defaults and respects hidden state', () => {
   const defaultCount = buildDesktopItems(portfolioData).length;
-  assert.equal(defaultCount, 11);
+  assert.equal(defaultCount, 14);
 
   const customized = applyPortfolioRowsToData(portfolioData, {
     siteSettings: {
@@ -272,9 +272,9 @@ test('buildDesktopItems appends custom icons without altering defaults and respe
           href: 'https://example.com/blog',
           artwork: 'contact',
           shape: 'square',
-          posX: 10,
-          posY: 20,
-          order: 12,
+          posX: 35,
+          posY: 15,
+          order: 15,
         },
         'custom-hidden': {
           label: 'DRAFT',
@@ -282,7 +282,7 @@ test('buildDesktopItems appends custom icons without altering defaults and respe
           targetType: 'window',
           windowKind: 'projects-index',
           hidden: true,
-          order: 13,
+          order: 16,
         },
       },
       dock_config: {},
@@ -291,7 +291,7 @@ test('buildDesktopItems appends custom icons without altering defaults and respe
   });
 
   const publicItems = buildDesktopItems(customized);
-  assert.equal(publicItems.length, 12);
+  assert.equal(publicItems.length, 15);
   const blog = publicItems.find((i) => i.id === 'custom-blog');
   assert.ok(blog);
   assert.equal(blog.isCustom, true);
@@ -299,7 +299,7 @@ test('buildDesktopItems appends custom icons without altering defaults and respe
   assert.equal(publicItems.some((i) => i.id === 'custom-hidden'), false);
 
   const adminItems = buildAllDesktopItemsWithOverrides(customized);
-  assert.equal(adminItems.length, 13);
+  assert.equal(adminItems.length, 16);
   assert.equal(adminItems.some((i) => i.id === 'custom-hidden' && i.hidden === true), true);
 });
 

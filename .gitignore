@@ -48,3 +48,6 @@ Thumbs.db
 # Project specific backups
 .sync-backups/
 
+# AI Studio artifacts & Supabase CLI temp files
+.aistudio/
+supabase/.temp/
