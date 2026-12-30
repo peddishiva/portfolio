@@ -16,13 +16,21 @@ import type {
 } from '@/lib/desktopLayout';
 import { DockIconArtwork, getDockItemSurfaceClass } from './DockIconArtwork';
 
+export interface DockMetrics {
+  height: number;
+  bottomOffset: number;
+  totalClearance: number;
+}
+
 interface DesktopDockProps {
+  isMobile: boolean;
   openKinds: Set<DesktopWindowKind>;
   minimizedWindows: DesktopWindowState[];
   githubUrl: string;
   linkedinUrl: string;
   dockConfig?: DockConfig;
   iconSize?: number;
+  onMetricsChange?: (metrics: DockMetrics) => void;
   onOpenWindow: (
     kind: DesktopWindowKind,
     title: string,
@@ -35,6 +43,7 @@ interface DesktopDockProps {
 
 interface DockButtonProps {
   label: string;
+  isMobile: boolean;
   active?: boolean;
   onClick?: (originRect?: LaunchOriginRect) => void;
   bounceOnClick?: boolean;
@@ -50,6 +59,7 @@ interface DockButtonProps {
 
 const DockItem: React.FC<DockButtonProps> = ({
   label,
+  isMobile,
   active,
   onClick,
   bounceOnClick = false,
@@ -65,28 +75,31 @@ const DockItem: React.FC<DockButtonProps> = ({
   const magRef = useRef<HTMLDivElement | null>(null);
   const bounceRef = useRef<HTMLButtonElement | null>(null);
 
-  const sharedClass = `relative flex items-center justify-center shrink-0 w-[var(--dock-mobile-icon-size-sm,36px)] h-[var(--dock-mobile-icon-size-sm,36px)] min-[390px]:w-[var(--dock-mobile-icon-size,40px)] min-[390px]:h-[var(--dock-mobile-icon-size,40px)] sm:w-[var(--dock-icon-size,42px)] sm:h-[var(--dock-icon-size,42px)] rounded-[10px] origin-bottom overflow-visible transition-[box-shadow,filter] duration-150 ease-out active:scale-95 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] will-change-transform ${className}`;
+  const sharedClass = `relative flex items-center justify-center shrink-0 rounded-[10px] origin-bottom overflow-visible transition-[box-shadow,filter] duration-150 ease-out active:scale-95 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] will-change-transform ${
+    isMobile
+      ? 'w-[var(--dock-mobile-icon-size-sm,36px)] h-[var(--dock-mobile-icon-size-sm,36px)] min-[390px]:w-[var(--dock-mobile-icon-size,40px)] min-[390px]:h-[var(--dock-mobile-icon-size,40px)]'
+      : 'w-[var(--dock-icon-size,40px)] h-[var(--dock-icon-size,40px)]'
+  } ${className}`;
 
-  const tooltip = (
+  const tooltip = !isMobile ? (
     <span
       role="tooltip"
-      className="pointer-events-none hidden sm:block absolute left-1/2 -translate-x-1/2 z-50 px-2.5 py-[3px] rounded-[6px] bg-[#1D1D1F]/90 backdrop-blur-md text-white font-sans text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover/dock:opacity-100 group-hover/dock:translate-y-0 group-has-[:focus-visible]/dock:opacity-100 group-has-[:focus-visible]/dock:translate-y-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-[0_4px_12px_rgba(0,0,0,0.24)]"
+      className="pointer-events-none block absolute left-1/2 -translate-x-1/2 z-50 px-2.5 py-[3px] rounded-[6px] bg-[#1D1D1F]/90 backdrop-blur-md text-white font-sans text-[11px] font-medium whitespace-nowrap opacity-0 translate-y-1 group-hover/dock:opacity-100 group-hover/dock:translate-y-0 group-has-[:focus-visible]/dock:opacity-100 group-has-[:focus-visible]/dock:translate-y-0 transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-[0_4px_12px_rgba(0,0,0,0.24)]"
       style={{ bottom: 'calc(100% + 12px + var(--dock-tip-lift, 0px))' }}
     >
       {label}
     </span>
-  );
+  ) : null;
 
   const indicator = active ? (
     <span
       aria-hidden="true"
-      className="absolute -bottom-[6px] left-1/2 -translate-x-1/2 w-[4px] h-[4px] rounded-full bg-[#18181B]/80"
+      className="absolute -bottom-[5px] left-1/2 -translate-x-1/2 w-[4px] h-[4px] rounded-full bg-[#18181B]/80"
     />
   ) : null;
 
-  const wrapperClass = hideOnMobile
-    ? 'group/dock hidden sm:flex relative overflow-visible'
-    : 'group/dock flex relative overflow-visible';
+  const wrapperClass =
+    hideOnMobile && isMobile ? 'hidden' : 'group/dock flex relative overflow-visible shrink-0';
 
   const triggerBounce = () => {
     const el = bounceRef.current;
@@ -156,22 +169,28 @@ const DockItem: React.FC<DockButtonProps> = ({
   );
 };
 
-const DockDivider: React.FC<{ hideOnMobile?: boolean }> = ({ hideOnMobile = false }) => (
-  <span
-    aria-hidden="true"
-    className={`w-[1px] h-7 bg-black/15 mx-[3px] shrink-0 ${
-      hideOnMobile ? 'hidden sm:block' : ''
-    }`}
-  />
-);
+const DockDivider: React.FC<{ isMobile: boolean; hideOnMobile?: boolean }> = ({
+  isMobile,
+  hideOnMobile = false,
+}) => {
+  if (isMobile && hideOnMobile) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="w-[1px] h-7 bg-black/15 mx-[3px] shrink-0"
+    />
+  );
+};
 
 export const DesktopDock: React.FC<DesktopDockProps> = ({
+  isMobile,
   openKinds,
   minimizedWindows,
   githubUrl,
   linkedinUrl,
   dockConfig,
   iconSize = DEFAULT_DOCK_ICON_SIZE,
+  onMetricsChange,
   onOpenWindow,
   onRestoreWindow,
   onResetIcons,
@@ -253,6 +272,56 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
   }, [clampedIconSize]);
 
   useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || !onMetricsChange) return;
+
+    const report = () => {
+      const rect = nav.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const height = Math.round(rect.height);
+      const bottomOffset = Math.max(0, Math.round(window.innerHeight - rect.bottom));
+      onMetricsChange({
+        height,
+        bottomOffset,
+        totalClearance: Math.max(height + bottomOffset, Math.round(window.innerHeight - rect.top)),
+      });
+    };
+
+    report();
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(report) : null;
+    ro?.observe(nav);
+    window.addEventListener('resize', report);
+    window.addEventListener('orientationchange', report);
+    const settleTimer = window.setTimeout(report, 180);
+
+    return () => {
+      window.clearTimeout(settleTimer);
+      ro?.disconnect();
+      window.removeEventListener('resize', report);
+      window.removeEventListener('orientationchange', report);
+    };
+  }, [isMobile, minimizedWindows.length, clampedIconSize, onMetricsChange]);
+
+  useEffect(() => {
+    if (isMobile) {
+      pointerXRef.current = null;
+      const nav = navRef.current;
+      if (nav) {
+        const nodes = Array.from(nav.querySelectorAll<HTMLElement>('[data-dock-mag="true"]'));
+        for (const el of nodes) {
+          el.style.transform = '';
+          const slot = el.parentElement;
+          if (slot) {
+            slot.style.marginLeft = '';
+            slot.style.marginRight = '';
+            slot.style.zIndex = '';
+          }
+        }
+      }
+    }
+  }, [isMobile]);
+
+  useEffect(() => {
     return () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
@@ -261,6 +330,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
   }, []);
 
   const scheduleMagnification = (clientX: number) => {
+    if (isMobile) return;
     pointerXRef.current = clientX;
     if (rafRef.current === null) {
       rafRef.current = requestAnimationFrame(applyMagnification);
@@ -268,15 +338,17 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
   };
 
   const handleDockPointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType === 'touch') return;
+    if (isMobile || e.pointerType === 'touch') return;
     scheduleMagnification(e.clientX);
   };
 
   const handleDockMouseMove = (e: React.MouseEvent<HTMLElement>) => {
+    if (isMobile) return;
     scheduleMagnification(e.clientX);
   };
 
   const handleDockPointerLeave = () => {
+    if (isMobile) return;
     pointerXRef.current = null;
     if (rafRef.current === null) {
       rafRef.current = requestAnimationFrame(applyMagnification);
@@ -309,6 +381,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('toolkit')}
@@ -323,6 +396,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('toolkit')}
@@ -336,6 +410,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('toolkit')}
@@ -349,6 +424,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('toolkit')}
@@ -362,6 +438,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('projects-index')}
@@ -377,6 +454,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('about')}
@@ -392,6 +470,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('experience')}
@@ -407,6 +486,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('credentials')}
@@ -423,6 +503,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             href={meta.href}
             external
@@ -436,6 +517,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         return (
           <DockItem
             key={id}
+            isMobile={isMobile}
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('contact')}
@@ -453,6 +535,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             return (
               <DockItem
                 key={id}
+                isMobile={isMobile}
                 label={meta.label}
                 href={meta.href}
                 external
@@ -487,6 +570,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
           return (
             <DockItem
               key={id}
+              isMobile={isMobile}
               label={meta.label}
               hideOnMobile={meta.hideOnMobile}
               bounceOnClick={!openKinds.has(kind)}
@@ -523,8 +607,8 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
     orderedSocial.length > 0 &&
     orderedSocial.every((id) => resolveDockItemMeta(id, dockConfig)?.hideOnMobile);
 
-  const mobile40Size = Math.max(32, Math.min(44, Math.round(clampedIconSize * (40 / 42))));
-  const mobile36Size = Math.max(30, Math.min(40, Math.round(clampedIconSize * (36 / 42))));
+  const mobile40Size = Math.max(34, Math.min(42, Math.round(clampedIconSize * (38 / 40))));
+  const mobile36Size = Math.max(32, Math.min(38, Math.round(clampedIconSize * (34 / 40))));
 
   return (
     <nav
@@ -538,8 +622,20 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         ['--dock-icon-size' as string]: `${clampedIconSize}px`,
         ['--dock-mobile-icon-size' as string]: `${mobile40Size}px`,
         ['--dock-mobile-icon-size-sm' as string]: `${mobile36Size}px`,
+        ...(isMobile
+          ? {
+              bottom: 'calc(max(10px, env(safe-area-inset-bottom, 0px)) + 2px)',
+              maxWidth: 'calc(100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))',
+            }
+          : {
+              bottom: '50px',
+            }),
       }}
-      className="mac-dock-arrive fixed bottom-3 sm:bottom-[50px] left-1/2 -translate-x-1/2 z-[80] overflow-visible max-w-[calc(100vw-20px)] sm:h-[66px] px-2 sm:px-3.5 lg:px-[20px] py-2 sm:py-0 flex items-center gap-[5px] sm:gap-[9px] lg:gap-[15px]"
+      className={`mac-dock-arrive fixed left-1/2 -translate-x-1/2 z-[80] flex items-center ${
+        isMobile
+          ? 'overflow-hidden rounded-[15px] py-[5px] px-[8px]'
+          : 'overflow-visible h-[66px] px-3.5 lg:px-[20px] max-w-[calc(100vw-20px)] gap-[9px] lg:gap-[15px]'
+      }`}
     >
       {/* Translucent glass surface behind opaque icons (zero backdrop blur, zero bright border) */}
       <div
@@ -553,17 +649,28 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         className="pointer-events-none absolute inset-0"
       />
 
-      {/* Core Stack App Squircles */}
-      <div className="relative z-10 flex items-center gap-[5px] sm:gap-[9px] lg:gap-[15px] overflow-visible">
+      {/* Inner Dock row: scrollable & contained on mobile, overflow-visible for magnification on desktop */}
+      <div
+        data-dock-track="true"
+        className={`relative z-10 flex items-center min-w-0 ${
+          isMobile
+            ? 'gap-[6px] max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar pt-[3px] pb-[7px] px-[2px] rounded-[12px]'
+            : 'gap-[9px] lg:gap-[15px] overflow-visible'
+        }`}
+      >
         {orderedStack.map((id) => renderDockNode(id))}
         {orderedStack.length > 0 && orderedApps.length > 0 && (
-          <DockDivider hideOnMobile={stackAllHiddenOnMobile || appsAllHiddenOnMobile} />
+          <DockDivider
+            isMobile={isMobile}
+            hideOnMobile={stackAllHiddenOnMobile || appsAllHiddenOnMobile}
+          />
         )}
 
         {/* macOS App Style Portfolio Icons */}
         {orderedApps.map((id) => renderDockNode(id))}
         {orderedSocial.length > 0 && (orderedApps.length > 0 || orderedStack.length > 0) && (
           <DockDivider
+            isMobile={isMobile}
             hideOnMobile={
               socialAllHiddenOnMobile || (appsAllHiddenOnMobile && stackAllHiddenOnMobile)
             }
@@ -573,14 +680,22 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         {/* Authentic MacBook-style Social & Mail Icons */}
         {orderedSocial.map((id) => renderDockNode(id))}
 
-        {/* Minimized Windows Tray (just like macOS Dock right section) */}
+        {/* Minimized Windows Tray (internally scrollable on compact viewports when multiple windows exist) */}
         {minimizedWindows.length > 0 && (
           <>
-            <DockDivider />
-            <div className="flex items-center gap-[5px] sm:gap-[9px] lg:gap-[15px] max-w-[116px] sm:max-w-none overflow-x-auto sm:overflow-visible no-scrollbar">
+            <DockDivider isMobile={isMobile} />
+            <div
+              data-dock-minimized-tray="true"
+              className={`flex items-center shrink-0 ${
+                isMobile
+                  ? 'gap-[6px] max-w-[136px] overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar py-[1px]'
+                  : 'gap-[9px] lg:gap-[15px] max-w-none overflow-visible'
+              }`}
+            >
               {minimizedWindows.map((win) => (
                 <DockItem
                   key={win.id}
+                  isMobile={isMobile}
                   label={`Restore ${win.title}`}
                   dataDockWindow={win.id}
                   onClick={() => onRestoreWindow(win.id)}
@@ -608,8 +723,9 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
 
         {tidyMeta && (
           <>
-            <DockDivider hideOnMobile={tidyMeta.hideOnMobile} />
+            <DockDivider isMobile={isMobile} hideOnMobile={tidyMeta.hideOnMobile} />
             <DockItem
+              isMobile={isMobile}
               label={tidyMeta.label}
               hideOnMobile={tidyMeta.hideOnMobile}
               dataMinimizeTarget

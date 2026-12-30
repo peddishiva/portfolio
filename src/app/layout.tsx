@@ -1,10 +1,16 @@
 import React from 'react';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import '../index.css';
 import { ThemeProvider } from '@/context/ThemeContext';
 
 const ADMIN_THEME_INIT_SCRIPT = `(function(){try{localStorage.removeItem('portfolio-theme');localStorage.removeItem('theme-mode');var p=window.location.pathname;var isAdmin=p==='/admin'||p.indexOf('/admin/')===0;if(isAdmin&&localStorage.getItem('admin-theme')==='dark'){var root=document.documentElement;root.classList.add('dark');root.classList.remove('light');root.setAttribute('data-theme','dark');root.style.colorScheme='dark';}}catch(e){}})();`;
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://shivapeddi.vercel.app'),

@@ -295,6 +295,7 @@ export function normalizeIconOverrides(raw: unknown): Record<string, DesktopIcon
     const label = sanitizeText(v.label, 42);
     const subtitle = sanitizeText(v.subtitle, 48);
     const imageUrl = safeAssetUrl(v.imageUrl, '');
+    const videoUrl = safeAssetUrl(v.videoUrl, '');
 
     if (label) override.label = label;
     if (subtitle) override.subtitle = subtitle;
@@ -303,6 +304,7 @@ export function normalizeIconOverrides(raw: unknown): Record<string, DesktopIcon
       override.order = Math.max(0, Math.min(999, Math.round(v.order)));
     }
     if (imageUrl) override.imageUrl = imageUrl;
+    if (videoUrl) override.videoUrl = videoUrl;
 
     if (v.isCustom === true) {
       override.isCustom = true;

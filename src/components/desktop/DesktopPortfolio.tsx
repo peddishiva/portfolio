@@ -11,6 +11,7 @@ import {
   closeWindowState,
   focusWindowState,
   getIconStackZIndex,
+  isCompactViewport,
   minimizeWindowState,
   moveWindowState,
   openWindowState,
@@ -47,6 +48,11 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   const [windows, setWindows] = useState<DesktopWindowState[]>([]);
   const [viewport, setViewport] = useState({ width: 1440, height: 900 });
   const [isMobile, setIsMobile] = useState(false);
+  const [dockMetrics, setDockMetrics] = useState({
+    height: 60,
+    bottomOffset: 12,
+    totalClearance: 72,
+  });
   const [reducedMotion, setReducedMotion] = useState(false);
   const [wallpaperFailed, setWallpaperFailed] = useState(false);
   const [closeRequest, setCloseRequest] = useState<{ id: string; seq: number } | null>(null);
@@ -61,9 +67,36 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   );
 
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const mobileScrollRef = useRef<HTMLElement | null>(null);
+  const [mobileFadeBottom, setMobileFadeBottom] = useState(false);
   const parallaxTargetRef = useRef({ x: 0, y: 0 });
   const parallaxCurrentRef = useRef({ x: 0, y: 0 });
   const parallaxRafRef = useRef<number | null>(null);
+
+  const syncMobileScrollFade = useCallback(() => {
+    const el = mobileScrollRef.current;
+    if (!el || !isMobile) {
+      setMobileFadeBottom(false);
+      return;
+    }
+    const remaining = el.scrollHeight - el.clientHeight - el.scrollTop;
+    setMobileFadeBottom(remaining > 6);
+  }, [isMobile]);
+
+  useEffect(() => {
+    if (!isMobile) {
+      setMobileFadeBottom(false);
+      return;
+    }
+    const raf = requestAnimationFrame(syncMobileScrollFade);
+    window.addEventListener('resize', syncMobileScrollFade);
+    window.addEventListener('orientationchange', syncMobileScrollFade);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', syncMobileScrollFade);
+      window.removeEventListener('orientationchange', syncMobileScrollFade);
+    };
+  }, [isMobile, viewport.width, viewport.height, dockMetrics.totalClearance, items.length, syncMobileScrollFade]);
 
   useEffect(() => {
     setPositions(defaultPositions);
@@ -82,6 +115,9 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   }, [data.settings?.wallpaperUrl]);
 
   useEffect(() => {
+    let orientRaf: number | null = null;
+    let orientTimer: number | null = null;
+
     const syncViewport = () => {
       // Use the CSS layout viewport (not visualViewport) so trackpad pinch-to-zoom
       // never shrinks/clamps open windows or flips desktop mode into mobile mode.
@@ -89,8 +125,16 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
       const h = Math.round(window.innerHeight);
       const next = { width: w, height: h };
       setViewport(next);
-      setIsMobile(w < 768);
+      setIsMobile(isCompactViewport(w, h));
       setWindows((prev) => clampAllWindowsToViewport(prev, next));
+    };
+
+    const onOrientationChange = () => {
+      syncViewport();
+      if (orientRaf !== null) cancelAnimationFrame(orientRaf);
+      orientRaf = requestAnimationFrame(syncViewport);
+      if (orientTimer !== null) window.clearTimeout(orientTimer);
+      orientTimer = window.setTimeout(syncViewport, 220);
     };
 
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -99,12 +143,14 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
 
     syncViewport();
     window.addEventListener('resize', syncViewport);
-    window.addEventListener('orientationchange', syncViewport);
+    window.addEventListener('orientationchange', onOrientationChange);
     motionQuery.addEventListener('change', onMotionChange);
 
     return () => {
+      if (orientRaf !== null) cancelAnimationFrame(orientRaf);
+      if (orientTimer !== null) window.clearTimeout(orientTimer);
       window.removeEventListener('resize', syncViewport);
-      window.removeEventListener('orientationchange', syncViewport);
+      window.removeEventListener('orientationchange', onOrientationChange);
       motionQuery.removeEventListener('change', onMotionChange);
     };
   }, []);
@@ -133,22 +179,33 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
       kind: DesktopWindowKind,
       title: string,
       refId?: string,
-      originRect?: LaunchOriginRect
+      originRect?: LaunchOriginRect,
+      videoUrl?: string
     ) => {
       const windowId = kind === 'project' && refId ? `project-${refId}` : `${kind}`;
+      const resolvedVideoUrl =
+        videoUrl ??
+        items.find(
+          (i) =>
+            !i.externalUrl &&
+            i.videoUrl &&
+            i.kind === kind &&
+            (refId ? i.refId === refId : !i.refId)
+        )?.videoUrl;
       setWindows((prev) =>
         openWindowState(
           prev,
-          { id: windowId, kind, title, refId, launchOrigin: originRect },
+          { id: windowId, kind, title, refId, videoUrl: resolvedVideoUrl, launchOrigin: originRect },
           viewport
         )
       );
     },
-    [viewport]
+    [items, viewport]
   );
 
   const handleOpenIcon = useCallback(
     (item: DesktopItem, originRect?: LaunchOriginRect) => {
+      setSelectedIconId(null);
       const windowTitle =
         item.kind === 'project'
           ? data.projects.items.find((p) => p.id === item.refId)?.title ?? item.label
@@ -169,7 +226,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
           : item.kind === 'languages'
           ? 'LANGUAGES'
           : 'GET IN TOUCH';
-      handleOpenWindow(item.kind, windowTitle, item.refId, originRect);
+      handleOpenWindow(item.kind, windowTitle, item.refId, originRect, item.videoUrl);
     },
     [data.projects.items, handleOpenWindow]
   );
@@ -256,10 +313,15 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
     return `https://outlook.live.com/mail/0/deeplink/compose?to=${encodeURIComponent(to)}`;
   }, [data.contact.email, data.personal.email]);
 
+  const isLandscapeCompact = isMobile && viewport.width > viewport.height;
+
   return (
     <div
+      data-compact={isMobile ? 'true' : 'false'}
       onPointerMove={handlePointerMoveStage}
-      className="macos-public-ui relative w-full min-h-dvh md:h-dvh md:overflow-hidden bg-[#FFFFFF] text-[#111111] select-none"
+      className={`macos-public-ui relative w-full min-h-dvh bg-[#FFFFFF] text-[#111111] select-none ${
+        isMobile ? '' : 'h-dvh overflow-hidden'
+      }`}
     >
       <h1 className="sr-only">
         {data.personal.name} {data.personal.surname} — {data.personal.tagline}
@@ -289,70 +351,46 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
             className="w-full h-full object-cover object-center saturate-[0.96]"
           />
         </div>
-        <div className="md:hidden absolute inset-0 bg-white/58 pointer-events-none" />
+        {isMobile && <div className="absolute inset-0 bg-white/62 pointer-events-none" />}
       </div>
 
       {/* Main interactive desktop canvas — zero navbar chrome on desktop */}
       <main
+        ref={mobileScrollRef}
         id="main-content"
+        onScroll={isMobile ? syncMobileScrollFade : undefined}
         onClick={(e) => {
           if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.desktopCanvas === 'true') {
             setSelectedIconId(null);
           }
         }}
-        className="relative z-[10] w-full md:h-full"
+        style={
+          isMobile
+            ? {
+                height: `calc(100dvh - ${dockMetrics.totalClearance + 10}px)`,
+                ...(mobileFadeBottom
+                  ? {
+                      maskImage: 'linear-gradient(to bottom, #000 calc(100% - 28px), transparent 100%)',
+                      WebkitMaskImage:
+                        'linear-gradient(to bottom, #000 calc(100% - 28px), transparent 100%)',
+                    }
+                  : {}),
+              }
+            : undefined
+        }
+        className={`relative z-[10] w-full ${
+          isMobile ? 'overflow-y-auto overflow-x-hidden overscroll-y-contain' : 'h-full'
+        }`}
       >
         {/* Desktop free-form draggable Finder icon cluster */}
-        <div data-desktop-canvas="true" className="hidden md:block relative w-full h-full">
-          {items.map((item, idx) => (
-            <DesktopIcon
-              key={item.id}
-              item={item}
-              position={positions[item.id] ?? item.defaultPosition}
-              stackZIndex={getIconStackZIndex(iconStackOrder, item.id)}
-              active={
-                !item.externalUrl &&
-                windows.some(
-                  (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
-                )
-              }
-              selected={selectedIconId === item.id}
-              accentColor={accentColor}
-              iconSize={iconSizes.homeIconSize}
-              mode="desktop"
-              href={item.externalUrl ? item.externalUrl : item.kind === 'contact' ? outlookUrl : undefined}
-              entranceDelayMs={idx * 22}
-              onSelect={setSelectedIconId}
-              onBringToFront={handleBringIconToFront}
-              onOpen={handleOpenIcon}
-              onMove={handleMoveIcon}
-            />
-          ))}
-        </div>
-
-        {/* Mobile structured portrait backdrop + touch icon grid */}
-        <div
-          data-desktop-canvas="true"
-          className="md:hidden pt-10 pb-28 px-4 flex flex-col items-center gap-6"
-        >
-          <div className="text-center space-y-1 px-3 py-1.5">
-            <div className="font-sans text-sm font-extrabold tracking-[0.12em] uppercase text-[#111111]">
-              {data.personal.name} {data.personal.surname}
-            </div>
-            <p className="font-sans text-[11px] font-medium text-zinc-700 max-w-[260px]">
-              {data.personal.tagline}
-            </p>
-          </div>
-
-          <div
-            data-desktop-canvas="true"
-            className="grid grid-cols-3 gap-x-2 gap-y-5 w-full max-w-[356px] place-items-start justify-items-center"
-          >
+        {!isMobile && (
+          <div data-desktop-canvas="true" className="relative w-full h-full">
             {items.map((item, idx) => (
               <DesktopIcon
                 key={item.id}
                 item={item}
-                position={item.defaultPosition}
+                position={positions[item.id] ?? item.defaultPosition}
+                stackZIndex={getIconStackZIndex(iconStackOrder, item.id)}
                 active={
                   !item.externalUrl &&
                   windows.some(
@@ -362,16 +400,72 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
                 selected={selectedIconId === item.id}
                 accentColor={accentColor}
                 iconSize={iconSizes.homeIconSize}
-                mode="mobile"
+                viewportWidth={viewport.width}
+                mode="desktop"
                 href={item.externalUrl ? item.externalUrl : item.kind === 'contact' ? outlookUrl : undefined}
-                entranceDelayMs={idx * 20}
+                entranceDelayMs={idx * 22}
                 onSelect={setSelectedIconId}
+                onBringToFront={handleBringIconToFront}
                 onOpen={handleOpenIcon}
                 onMove={handleMoveIcon}
               />
             ))}
           </div>
-        </div>
+        )}
+
+        {/* Mobile structured portrait backdrop + 3-column touch icon grid */}
+        {isMobile && (
+          <div
+            data-desktop-canvas="true"
+            style={{
+              paddingTop: 'max(22px, calc(env(safe-area-inset-top, 0px) + 12px))',
+              paddingBottom: '16px',
+              paddingLeft: `max(${viewport.width < 360 ? '10px' : '14px'}, env(safe-area-inset-left, 0px))`,
+              paddingRight: `max(${viewport.width < 360 ? '10px' : '14px'}, env(safe-area-inset-right, 0px))`,
+            }}
+            className="flex flex-col items-center gap-4"
+          >
+            <div className="text-center space-y-1 px-2">
+              <div className="font-sans text-[14px] font-extrabold tracking-[0.12em] uppercase text-[#111111]">
+                {data.personal.name} {data.personal.surname}
+              </div>
+              <p className="font-sans text-[11px] leading-[1.35] font-medium text-zinc-800 max-w-[280px]">
+                {data.personal.tagline}
+              </p>
+            </div>
+
+            <div
+              data-desktop-canvas="true"
+              className={`grid grid-cols-3 gap-x-1.5 min-[360px]:gap-x-2.5 gap-y-3.5 w-full place-items-stretch justify-items-center ${
+                isLandscapeCompact ? 'max-w-[540px]' : 'max-w-[396px]'
+              }`}
+            >
+              {items.map((item, idx) => (
+                <DesktopIcon
+                  key={item.id}
+                  item={item}
+                  position={item.defaultPosition}
+                  active={
+                    !item.externalUrl &&
+                    windows.some(
+                      (w) => w.kind === item.kind && (item.refId ? w.refId === item.refId : true)
+                    )
+                  }
+                  selected={selectedIconId === item.id}
+                  accentColor={accentColor}
+                  iconSize={iconSizes.homeIconSize}
+                  viewportWidth={viewport.width}
+                  mode="mobile"
+                  href={item.externalUrl ? item.externalUrl : item.kind === 'contact' ? outlookUrl : undefined}
+                  entranceDelayMs={idx * 20}
+                  onSelect={setSelectedIconId}
+                  onOpen={handleOpenIcon}
+                  onMove={handleMoveIcon}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </main>
 
       {/* Open macOS-style Windows Layer */}
@@ -382,6 +476,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
           isTop={win.id === topWindowId}
           isMobile={isMobile}
           viewportWidth={viewport.width}
+          dockClearancePx={dockMetrics.totalClearance}
           onFocus={(id) => setWindows((prev) => focusWindowState(prev, id))}
           onClose={(id) => setWindows((prev) => closeWindowState(prev, id))}
           onMinimize={(id) => setWindows((prev) => minimizeWindowState(prev, id))}
@@ -395,7 +490,10 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
           <WindowContents
             kind={win.kind}
             refId={win.refId}
+            videoUrl={win.videoUrl}
+            title={win.title}
             data={data}
+            isCompact={isMobile}
             onOpenProject={handleOpenProjectFromIndex}
           />
         </DesktopWindow>
@@ -403,12 +501,14 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
 
       {/* Bottom Floating Frosted Glass Dock */}
       <DesktopDock
+        isMobile={isMobile}
         openKinds={openKinds}
         minimizedWindows={minimizedWindows}
         githubUrl={data.personal.github}
         linkedinUrl={data.personal.linkedin}
         dockConfig={data.settings?.dockConfig}
         iconSize={iconSizes.dockIconSize}
+        onMetricsChange={setDockMetrics}
         onOpenWindow={handleOpenWindow}
         onRestoreWindow={(id) => setWindows((prev) => restoreWindowState(prev, id))}
         onResetIcons={handleResetIcons}

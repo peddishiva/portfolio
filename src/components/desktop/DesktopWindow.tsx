@@ -3,7 +3,11 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Maximize2, Minimize2, Minus, X } from 'lucide-react';
-import { DOCK_RESERVED_BOTTOM_PX, type DesktopWindowState } from '@/lib/desktopLayout';
+import {
+  DOCK_RESERVED_BOTTOM_PX,
+  computeCompactWindowBottomPx,
+  type DesktopWindowState,
+} from '@/lib/desktopLayout';
 import type { GenieRect } from '@/lib/genieMath';
 import { resolveGenieTargetRect, startGenieOverlayAnimation } from '@/lib/runGenieAnimation';
 
@@ -31,6 +35,7 @@ interface DesktopWindowProps {
   isTop: boolean;
   isMobile: boolean;
   viewportWidth: number;
+  dockClearancePx?: number;
   onFocus: (id: string) => void;
   onClose: (id: string) => void;
   onMinimize: (id: string) => void;
@@ -46,6 +51,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
   isTop,
   isMobile,
   viewportWidth,
+  dockClearancePx = 72,
   onFocus,
   onClose,
   onMinimize,
@@ -85,6 +91,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
   const closeAnimRef = useRef<Animation | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const dragRafRef = useRef<number | null>(null);
+  const dragTransitionRafRef = useRef<number | null>(null);
   const dragDeltaRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const resizeRafRef = useRef<number | null>(null);
   const resizeDeltaRef = useRef<{ dw: number; dh: number }>({ dw: 0, dh: 0 });
@@ -142,6 +149,9 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       }
       if (dragRafRef.current !== null) {
         cancelAnimationFrame(dragRafRef.current);
+      }
+      if (dragTransitionRafRef.current !== null) {
+        cancelAnimationFrame(dragTransitionRafRef.current);
       }
       if (resizeRafRef.current !== null) {
         cancelAnimationFrame(resizeRafRef.current);
@@ -382,8 +392,14 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
     if (isMobile || win.maximized || e.button !== 0 || animating || closing) return;
     if ((e.target as HTMLElement).closest('button')) return;
     cancelLaunchAnim();
-    onFocus(win.id);
+    if (!isTopRef.current) {
+      onFocus(win.id);
+    }
     e.currentTarget.setPointerCapture(e.pointerId);
+    if (dragTransitionRafRef.current !== null) {
+      cancelAnimationFrame(dragTransitionRafRef.current);
+      dragTransitionRafRef.current = null;
+    }
     dragDeltaRef.current = { dx: 0, dy: 0 };
     dragRef.current = {
       pointerId: e.pointerId,
@@ -392,8 +408,10 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       originX: win.x,
       originY: win.y,
     };
-    if (windowRef.current) {
-      windowRef.current.style.willChange = 'transform';
+    const el = windowRef.current;
+    if (el) {
+      el.style.transition = 'none';
+      el.style.willChange = 'transform';
     }
     setDragging(true);
   };
@@ -409,7 +427,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       dragRafRef.current = requestAnimationFrame(() => {
         dragRafRef.current = null;
         const el = windowRef.current;
-        if (!el) return;
+        if (!el || !dragRef.current) return;
         const { dx, dy } = dragDeltaRef.current;
         el.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
       });
@@ -432,13 +450,37 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
     const finalDy = e.clientY - state.startY;
     dragRef.current = null;
     dragDeltaRef.current = { dx: 0, dy: 0 };
-    if (windowRef.current) {
-      windowRef.current.style.transform = '';
-      windowRef.current.style.willChange = '';
+
+    const el = windowRef.current;
+    if (el) {
+      // Keep transitions suppressed across the left/top commit so the window never snaps or slides back.
+      el.style.transition = 'none';
     }
-    setDragging(false);
-    if (finalDx !== 0 || finalDy !== 0) {
-      onMove(win.id, state.originX + finalDx, state.originY + finalDy);
+
+    flushSync(() => {
+      setDragging(false);
+      if (finalDx !== 0 || finalDy !== 0) {
+        onMove(win.id, state.originX + finalDx, state.originY + finalDy);
+      }
+    });
+
+    if (el) {
+      // Clear transform strictly AFTER React commits the updated left/top styles.
+      el.style.transform = '';
+      el.style.willChange = '';
+      // Force layout commit with transition:none before re-enabling transitions next frame.
+      void el.offsetWidth;
+      if (dragTransitionRafRef.current !== null) {
+        cancelAnimationFrame(dragTransitionRafRef.current);
+      }
+      dragTransitionRafRef.current = requestAnimationFrame(() => {
+        dragTransitionRafRef.current = requestAnimationFrame(() => {
+          dragTransitionRafRef.current = null;
+          if (windowRef.current && !dragRef.current) {
+            windowRef.current.style.transition = '';
+          }
+        });
+      });
     }
   };
 
@@ -507,8 +549,13 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
   const isHidden = win.minimized && !animating;
 
   // Keep mobile windows strictly underneath the Genie overlay (75) and Dock (80)
+  const mobileBottomPx = computeCompactWindowBottomPx(dockClearancePx, 10);
   const basePositionStyle: React.CSSProperties = isMobile
     ? {
+        top: 'max(10px, calc(env(safe-area-inset-top, 0px) + 6px))',
+        bottom: `${mobileBottomPx}px`,
+        left: 'max(8px, env(safe-area-inset-left, 0px))',
+        right: 'max(8px, env(safe-area-inset-right, 0px))',
         zIndex: Math.min(72, Math.max(30, win.zIndex + 10)),
       }
     : win.maximized
@@ -545,7 +592,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       data-window-id={win.id}
       data-window-state={closing ? 'closing' : opening ? 'opening' : animating ? 'genie' : 'open'}
       onMouseDown={() => {
-        if (!hideLiveWindow && !closing && !win.minimized) onFocus(win.id);
+        if (!hideLiveWindow && !closing && !win.minimized && !isTopRef.current) onFocus(win.id);
       }}
       style={desktopStyle}
       className={`flex flex-col overflow-hidden bg-[#EFEBEA] border border-black/10 ${
@@ -554,7 +601,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
           : 'transition-[left,top,width,height,box-shadow,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       } ${
         isMobile
-          ? 'fixed inset-x-2 top-5 bottom-[78px] rounded-[12px] shadow-[0_14px_38px_rgba(0,0,0,0.22)]'
+          ? 'fixed rounded-[12px] shadow-[0_14px_38px_rgba(0,0,0,0.22)]'
           : `fixed rounded-[10px] ${
               isTop
                 ? 'shadow-[0_14px_38px_rgba(0,0,0,0.16),0_1px_4px_rgba(0,0,0,0.10)] ring-1 ring-black/6'
@@ -571,19 +618,27 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         onDoubleClick={() => {
           if (!isMobile) onToggleMaximize(win.id);
         }}
-        className={`shrink-0 h-10 sm:h-[31px] px-2.5 sm:px-2 flex items-center gap-1.5 border-b border-black/8 bg-[#EFEBEA] select-none ${
-          !isMobile && !win.maximized ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : ''
+        className={`shrink-0 flex items-center border-b border-black/8 bg-[#EFEBEA] select-none ${
+          isMobile
+            ? 'h-[46px] px-0.5 gap-1'
+            : `h-[31px] px-2 gap-1.5 ${!win.maximized ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : ''}`
         }`}
       >
-        {/* macOS traffic light dots with generous invisible hit areas */}
+        {/* macOS traffic light dots: 44px non-overlapping touch targets on mobile, 20px compact targets on desktop */}
         <div className="flex items-center group/lights shrink-0">
           <button
             type="button"
             onClick={handleCloseClick}
             aria-label={`Close ${win.title}`}
-            className="w-[20px] h-[20px] -mx-[2px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-black/30"
+            className={`flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-black/30 shrink-0 ${
+              isMobile ? 'w-[44px] h-[44px] active:bg-black/[0.06]' : 'w-[20px] h-[20px] -mx-[2px]'
+            }`}
           >
-            <span className="w-[11px] h-[11px] sm:w-[9px] sm:h-[9px] rounded-full bg-[#FF5F57] group-hover/lights:bg-[#E0443E] border border-black/15 flex items-center justify-center transition-colors">
+            <span
+              className={`rounded-full bg-[#FF5F57] group-hover/lights:bg-[#E0443E] border border-black/15 flex items-center justify-center transition-colors ${
+                isMobile ? 'w-[12px] h-[12px]' : 'w-[9px] h-[9px]'
+              }`}
+            >
               <X
                 className="w-[6px] h-[6px] text-[#4C0002] opacity-0 group-hover/lights:opacity-100 transition-opacity"
                 strokeWidth={3}
@@ -594,9 +649,15 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
             type="button"
             onClick={handleMinimizeClick}
             aria-label={`Minimize ${win.title}`}
-            className="w-[20px] h-[20px] -mx-[2px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-black/30"
+            className={`flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-black/30 shrink-0 ${
+              isMobile ? 'w-[44px] h-[44px] active:bg-black/[0.06]' : 'w-[20px] h-[20px] -mx-[2px]'
+            }`}
           >
-            <span className="w-[11px] h-[11px] sm:w-[9px] sm:h-[9px] rounded-full bg-[#FEBC2E] group-hover/lights:bg-[#E0A11B] border border-black/15 flex items-center justify-center transition-colors">
+            <span
+              className={`rounded-full bg-[#FEBC2E] group-hover/lights:bg-[#E0A11B] border border-black/15 flex items-center justify-center transition-colors ${
+                isMobile ? 'w-[12px] h-[12px]' : 'w-[9px] h-[9px]'
+              }`}
+            >
               <Minus
                 className="w-[6px] h-[6px] text-[#7A4B00] opacity-0 group-hover/lights:opacity-100 transition-opacity"
                 strokeWidth={3}
@@ -627,7 +688,11 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
           )}
         </div>
 
-        <h2 className="font-sans text-[13px] font-medium leading-none tracking-normal text-[#1D1D1F] truncate flex-1 text-left pl-1">
+        <h2
+          className={`font-sans text-[13px] font-medium tracking-normal text-[#1D1D1F] flex-1 min-w-0 text-left ${
+            isMobile ? 'leading-[1.2] line-clamp-2 pl-0.5' : 'leading-none truncate pl-1'
+          }`}
+        >
           {win.title}
         </h2>
 
@@ -636,7 +701,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
             type="button"
             onClick={handleCloseClick}
             aria-label={`Dismiss ${win.title}`}
-            className="p-1 text-zinc-600 active:scale-90 transition-transform shrink-0"
+            className="w-[44px] h-[44px] flex items-center justify-center rounded-full text-zinc-600 active:bg-black/[0.06] active:scale-95 transition-all shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -646,7 +711,9 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       {/* Scrollable Body (opaque #EFEBEA so Genie snapshots never flash white) */}
       <div
         data-window-scroll-body="true"
-        className="flex-1 overflow-y-auto overscroll-contain bg-[#EFEBEA] p-4 sm:p-5 text-[#1D1D1F]"
+        className={`@container flex-1 overflow-y-auto overflow-x-hidden overscroll-contain bg-[#EFEBEA] text-[#1D1D1F] ${
+          isMobile ? 'p-3.5' : 'p-5'
+        } ${dragging || resizing ? 'pointer-events-none select-none' : ''}`}
       >
         {children}
       </div>

@@ -54,6 +54,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Film,
   LayoutGrid,
   Loader2,
   Mail,
@@ -65,6 +66,7 @@ import {
   SlidersHorizontal,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 
 function getEditorHrefForDesktopItem(item: DesktopItem): { href: string; targetLabel: string } {
@@ -107,6 +109,7 @@ export default function AdminDesktopMapPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingIconId, setUploadingIconId] = useState<string | null>(null);
+  const [uploadingVideoId, setUploadingVideoId] = useState<string | null>(null);
   const [uploadingDockId, setUploadingDockId] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -193,6 +196,7 @@ export default function AdminDesktopMapPage() {
       const existing = prev.iconOverrides[id] ?? {};
       const next: DesktopIconOverride = { ...existing, ...patch };
       if (next.imageUrl !== undefined && !next.imageUrl.trim()) delete next.imageUrl;
+      if (next.videoUrl !== undefined && !next.videoUrl.trim()) delete next.videoUrl;
       if (next.label !== undefined && !next.label.trim()) delete next.label;
       if (next.subtitle !== undefined && !next.subtitle.trim()) delete next.subtitle;
       return {
@@ -303,6 +307,26 @@ export default function AdminDesktopMapPage() {
       setErrorMsg(err?.message || 'Icon upload failed.');
     } finally {
       setUploadingIconId(null);
+    }
+  };
+
+  const handleUploadIconVideo = async (iconId: string, file: File) => {
+    setUploadingVideoId(iconId);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('folder', 'videos');
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: form });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body?.error || 'Video upload failed.');
+      updateOverride(iconId, { videoUrl: body.url });
+      setSuccessMsg('Window video uploaded (holds paused until Play is clicked). Click "Save Changes" to publish.');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Video upload failed.');
+    } finally {
+      setUploadingVideoId(null);
     }
   };
 
@@ -508,6 +532,9 @@ export default function AdminDesktopMapPage() {
       for (const [id, ov] of Object.entries(settings.iconOverrides)) {
         if (ov.imageUrl?.trim() && !safeAssetUrl(ov.imageUrl, '')) {
           throw new Error(`Invalid image URL for icon "${id}". Use /assets/... or https://...`);
+        }
+        if (ov.videoUrl?.trim() && !safeAssetUrl(ov.videoUrl, '')) {
+          throw new Error(`Invalid video URL for icon "${id}". Use /assets/... or https://...`);
         }
         if (ov.isCustom && ov.targetType === 'external' && !safeExternalHttpUrl(ov.href, '')) {
           throw new Error(`Invalid external URL for custom icon "${ov.label || id}". Use http:// or https://...`);
@@ -951,10 +978,83 @@ export default function AdminDesktopMapPage() {
                       </div>
                     </div>
 
+                    {/* Window Video Upload (for icons that open in-app windows) */}
+                    {!item.externalUrl && !isOutlook && (
+                      <div className="pl-0 lg:pl-[92px] pt-2 border-t border-[#EDEDEA] dark:border-[#262626] flex flex-col sm:flex-row sm:items-center gap-3">
+                        <div className="flex-1 min-w-0 space-y-1">
+                          <label className="flex items-center gap-1.5 text-[9px] font-mono uppercase tracking-wider text-[#666666] dark:text-[#888888]">
+                            <Film className="w-3 h-3" />
+                            <span>Window Video URL (optional · holds paused until clicked)</span>
+                          </label>
+                          <div className="flex gap-1.5">
+                            <input
+                              type="text"
+                              placeholder="No video attached (paste MP4/WebM URL or upload)"
+                              value={ov.videoUrl ?? ''}
+                              onChange={(e) => updateOverride(item.id, { videoUrl: e.target.value })}
+                              aria-label={`Window video URL for ${item.label}`}
+                              className="flex-1 min-w-0 bg-[#F5F5F2] dark:bg-[#111111] border border-[#D8D8D5] dark:border-[#333333] px-2.5 py-1.5 text-xs font-mono"
+                            />
+                            <label
+                              className="inline-flex items-center gap-1.5 px-2.5 border border-[#D8D8D5] dark:border-[#333333] hover:bg-[#F5F5F2] dark:hover:bg-[#222222] text-[10px] font-mono uppercase cursor-pointer shrink-0 whitespace-nowrap"
+                              title="Upload MP4, WebM, MOV, or OGV video"
+                            >
+                              {uploadingVideoId === item.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Upload className="w-3.5 h-3.5" />
+                              )}
+                              <span>{uploadingVideoId === item.id ? 'Uploading…' : 'Upload Video'}</span>
+                              <input
+                                type="file"
+                                accept="video/mp4,video/webm,video/quicktime,video/ogg"
+                                className="hidden"
+                                disabled={uploadingVideoId !== null}
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) handleUploadIconVideo(item.id, file);
+                                  e.target.value = '';
+                                }}
+                              />
+                            </label>
+                            {ov.videoUrl?.trim() && (
+                              <button
+                                type="button"
+                                onClick={() => updateOverride(item.id, { videoUrl: '' })}
+                                className="inline-flex items-center justify-center px-2 border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer shrink-0"
+                                title="Remove window video"
+                                aria-label={`Remove window video for ${item.label}`}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {ov.videoUrl && safeAssetUrl(ov.videoUrl, '') && (
+                          <div className="w-36 aspect-video rounded-[4px] overflow-hidden border border-[#D8D8D5] dark:border-[#333333] bg-[#111111] shrink-0">
+                            <video
+                              src={safeAssetUrl(ov.videoUrl, '')}
+                              controls
+                              playsInline
+                              preload="metadata"
+                              className="w-full h-full object-contain bg-[#111111] block"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="pl-0 lg:pl-8 flex flex-wrap items-center gap-2 text-[10px] font-mono text-[#666666] dark:text-[#888888]">
                       {item.isCustom && (
                         <span className="inline-flex items-center px-1.5 py-0.5 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800 uppercase font-bold">
                           Custom
+                        </span>
+                      )}
+                      {item.videoUrl && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-200 border border-zinc-300 dark:border-zinc-700 uppercase font-bold">
+                          <Film className="w-2.5 h-2.5" />
+                          <span>Video Attached</span>
                         </span>
                       )}
                       <span>{item.externalUrl ? `External: ${item.externalUrl}` : targetLabel}</span>

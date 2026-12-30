@@ -49,6 +49,13 @@
     -webkit-text-stroke-color: #111111;
     -webkit-text-fill-color: transparent;
   }
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 .dark .text-stroke-editorial,

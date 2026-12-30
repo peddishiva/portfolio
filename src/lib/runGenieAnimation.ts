@@ -35,9 +35,27 @@ function readVisibleRect(el: Element | null): GenieRect | null {
   return null;
 }
 
+function clampRectToVisibleDock(rect: GenieRect): GenieRect {
+  const dock = document.querySelector('nav[aria-label="Portfolio Dock"]');
+  const dockRect = readVisibleRect(dock);
+  if (!dockRect) return rect;
+  const minLeft = dockRect.left + 6;
+  const maxRight = dockRect.left + dockRect.width - 6;
+  const maxW = Math.max(24, maxRight - minLeft);
+  const width = Math.min(rect.width, maxW);
+  const left = Math.min(Math.max(rect.left, minLeft), Math.max(minLeft, maxRight - width));
+  return {
+    left,
+    top: rect.top,
+    width,
+    height: rect.height,
+  };
+}
+
 /**
  * Finds the best VISIBLE dock slot rectangle for a window minimize/restore animation.
- * Skips hidden mobile/desktop-only controls (e.g. Tidy Desktop on < 640px screens).
+ * Skips hidden mobile/desktop-only controls (e.g. Tidy Desktop on compact screens)
+ * and clamps horizontally inside the visible Dock pill when the mobile Dock tray scrolls.
  */
 export function resolveGenieTargetRect(winId: string, fallbackKind: string): GenieRect {
   const selectors = [
@@ -50,7 +68,7 @@ export function resolveGenieTargetRect(winId: string, fallbackKind: string): Gen
     const matches = document.querySelectorAll(selector);
     for (const el of Array.from(matches)) {
       const rect = readVisibleRect(el);
-      if (rect) return rect;
+      if (rect) return clampRectToVisibleDock(rect);
     }
   }
 
@@ -75,8 +93,14 @@ export function resolveGenieTargetRect(winId: string, fallbackKind: string): Gen
   };
 }
 
+function defaultSliceCountForViewport(vpWidth: number): number {
+  if (vpWidth < 640) return 12;
+  if (vpWidth < 1024) return 14;
+  return 16;
+}
+
 /**
- * Plays a GPU-accelerated, pixel-continuous 28-strip projective `matrix3d` macOS Genie mesh.
+ * Plays a GPU-accelerated, pixel-continuous projective `matrix3d` macOS Genie mesh.
  *
  * Every strip shares its exact bottom edge vertices `(l1, y1) -> (r1, y1)` with the next strip's
  * top edge vertices via an exact projective homography — zero stair-steps, zero sheared gaps,
@@ -86,8 +110,8 @@ export function startGenieOverlayAnimation({
   sourceEl,
   targetRect,
   direction,
-  durationMs = direction === 'minimize' ? 460 : 420,
-  sliceCount = 24,
+  durationMs = direction === 'minimize' ? 420 : 380,
+  sliceCount,
   sourceRectOverride,
   zIndex = 59,
   onComplete,
@@ -99,6 +123,10 @@ export function startGenieOverlayAnimation({
   }
 
   const vp = getViewportSize();
+  const effectiveSlices = Math.max(
+    8,
+    Math.min(24, sliceCount ?? defaultSliceCountForViewport(vp.width))
+  );
   const winRect: GenieRect = {
     left: rect.left,
     top: rect.top,
@@ -106,6 +134,7 @@ export function startGenieOverlayAnimation({
     height: rect.height,
   };
 
+  const sourceBg = window.getComputedStyle(sourceEl).backgroundColor || '#EFEBEA';
   const liveScrollEl = sourceEl.querySelector<HTMLElement>('[data-window-scroll-body="true"]');
   const savedScrollTop = liveScrollEl ? liveScrollEl.scrollTop : 0;
 
@@ -119,10 +148,9 @@ export function startGenieOverlayAnimation({
   overlay.style.pointerEvents = 'none';
   overlay.style.zIndex = String(zIndex);
   overlay.style.overflow = 'hidden';
-  overlay.style.contain = 'strict';
 
-  // Blur-free feathered ambient shadow behind the strips (eliminates full-viewport
-  // per-frame Gaussian blur recomputation that previously dragged frame rate down).
+  // Lightweight fill-only ambient shadow behind the curved Genie silhouette
+  // (avoids expensive per-frame full-viewport wide SVG stroke rasterization).
   const svgNS = 'http://www.w3.org/2000/svg';
   const shadowSvg = document.createElementNS(svgNS, 'svg');
   shadowSvg.setAttribute('width', '100%');
@@ -134,21 +162,14 @@ export function startGenieOverlayAnimation({
   shadowSvg.style.width = '100%';
   shadowSvg.style.height = '100%';
   shadowSvg.style.pointerEvents = 'none';
-  shadowSvg.style.transform = 'translate3d(0, 10px, 0)';
+  shadowSvg.style.transform = 'translate3d(0, 8px, 0)';
 
-  const shadowOuterPath = document.createElementNS(svgNS, 'path');
-  shadowOuterPath.setAttribute('fill', 'rgba(0, 0, 0, 0.055)');
-  shadowOuterPath.setAttribute('stroke', 'rgba(0, 0, 0, 0.04)');
-  shadowOuterPath.setAttribute('stroke-width', '20');
-  shadowOuterPath.setAttribute('stroke-linejoin', 'round');
-  shadowSvg.appendChild(shadowOuterPath);
-
-  const shadowInnerPath = document.createElementNS(svgNS, 'path');
-  shadowInnerPath.setAttribute('fill', 'rgba(0, 0, 0, 0.08)');
-  shadowSvg.appendChild(shadowInnerPath);
+  const shadowPath = document.createElementNS(svgNS, 'path');
+  shadowPath.setAttribute('fill', 'rgba(0, 0, 0, 0.085)');
+  shadowSvg.appendChild(shadowPath);
   overlay.appendChild(shadowSvg);
 
-  // Prepare lightweight base clone once, stripping expensive backdrop filters & transitions
+  // Prepare lightweight base clone once, stripping expensive filters, shadows & transitions
   const baseClone = sourceEl.cloneNode(true) as HTMLElement;
   baseClone.removeAttribute('id');
   baseClone.removeAttribute('role');
@@ -160,7 +181,32 @@ export function startGenieOverlayAnimation({
   baseClone.querySelector('[data-window-resize-handle="true"]')?.remove();
   baseClone.querySelectorAll('img').forEach((img) => {
     img.loading = 'eager';
-    img.decoding = 'sync';
+    img.decoding = 'async';
+  });
+  baseClone.querySelectorAll('video').forEach((vid) => {
+    const placeholder = document.createElement('div');
+    placeholder.style.width = '100%';
+    placeholder.style.height = '100%';
+    placeholder.style.backgroundColor = '#111111';
+    placeholder.style.display = 'flex';
+    placeholder.style.alignItems = 'center';
+    placeholder.style.justifyContent = 'center';
+    const playDot = document.createElement('div');
+    playDot.style.width = '36px';
+    playDot.style.height = '36px';
+    playDot.style.borderRadius = '9999px';
+    playDot.style.backgroundColor = 'rgba(255,255,255,0.18)';
+    placeholder.appendChild(playDot);
+    vid.replaceWith(placeholder);
+  });
+  baseClone.querySelectorAll<HTMLElement>('*').forEach((node) => {
+    if (node.style) {
+      node.style.transition = 'none';
+      node.style.animation = 'none';
+      node.style.willChange = 'auto';
+      if (node.style.backdropFilter) node.style.backdropFilter = 'none';
+      if (node.style.filter) node.style.filter = 'none';
+    }
   });
   baseClone.classList.remove(
     'animate-fadeIn',
@@ -175,6 +221,9 @@ export function startGenieOverlayAnimation({
     'shadow-[0_30px_76px_rgba(0,0,0,0.24)]',
     'shadow-[0_30px_80px_rgba(0,0,0,0.24),0_2px_8px_rgba(0,0,0,0.08)]',
     'shadow-[0_14px_36px_rgba(0,0,0,0.14)]',
+    'shadow-[0_14px_38px_rgba(0,0,0,0.22)]',
+    'shadow-[0_14px_38px_rgba(0,0,0,0.16),0_1px_4px_rgba(0,0,0,0.10)]',
+    'shadow-[0_8px_22px_rgba(0,0,0,0.10)]',
     'shadow-[0_24px_60px_rgba(0,0,0,0.28)]',
     'ring-1',
     'ring-black/5',
@@ -188,7 +237,7 @@ export function startGenieOverlayAnimation({
   baseClone.style.display = 'flex';
   baseClone.style.visibility = 'visible';
   baseClone.style.opacity = '1';
-  baseClone.style.backgroundColor = '#FFFFFF';
+  baseClone.style.backgroundColor = sourceBg === 'rgba(0, 0, 0, 0)' ? '#EFEBEA' : sourceBg;
   baseClone.style.backdropFilter = 'none';
   baseClone.style.setProperty('-webkit-backdrop-filter', 'none');
   baseClone.style.margin = '0';
@@ -203,6 +252,7 @@ export function startGenieOverlayAnimation({
   const baseScroll = baseClone.querySelector<HTMLElement>('[data-window-scroll-body="true"]');
   if (baseScroll) {
     baseScroll.style.overflow = 'hidden';
+    baseScroll.style.containerType = 'normal';
     if (savedScrollTop > 0) {
       const scrollWrap = document.createElement('div');
       scrollWrap.style.transform = `translate3d(0, ${-savedScrollTop}px, 0)`;
@@ -213,23 +263,21 @@ export function startGenieOverlayAnimation({
     }
   }
 
-  const sliceHeight = winRect.height / sliceCount;
+  const sliceHeight = winRect.height / effectiveSlices;
   const strips: HTMLDivElement[] = [];
 
-  for (let i = 0; i < sliceCount; i += 1) {
+  for (let i = 0; i < effectiveSlices; i += 1) {
     const outer = document.createElement('div');
     outer.style.position = 'fixed';
     outer.style.left = '0px';
     outer.style.top = '0px';
     outer.style.width = `${winRect.width}px`;
     // Extra 0.85px source height seals fractional subpixel seams cleanly below each row
-    outer.style.height = `${i < sliceCount - 1 ? sliceHeight + 0.85 : sliceHeight}px`;
+    outer.style.height = `${i < effectiveSlices - 1 ? sliceHeight + 0.85 : sliceHeight}px`;
     outer.style.overflow = 'hidden';
     outer.style.transformOrigin = '0px 0px';
     outer.style.willChange = 'transform';
     outer.style.pointerEvents = 'none';
-    outer.style.backfaceVisibility = 'hidden';
-    outer.style.contain = 'layout style paint';
 
     const inner = baseClone.cloneNode(true) as HTMLElement;
     inner.style.top = `${-i * sliceHeight}px`;
@@ -249,12 +297,11 @@ export function startGenieOverlayAnimation({
       overlay.style.opacity = nextOpacityStr;
     }
 
-    const d = computeGenieShadowPath(p, winRect, targetRect, 16);
-    shadowOuterPath.setAttribute('d', d);
-    shadowInnerPath.setAttribute('d', d);
+    const d = computeGenieShadowPath(p, winRect, targetRect, 10);
+    shadowPath.setAttribute('d', d);
 
-    for (let i = 0; i < sliceCount; i += 1) {
-      const g = computeGenieStripGeometry(i, sliceCount, p, winRect, targetRect);
+    for (let i = 0; i < effectiveSlices; i += 1) {
+      const g = computeGenieStripGeometry(i, effectiveSlices, p, winRect, targetRect);
       strips[i].style.transform = g.matrix3d;
     }
   };

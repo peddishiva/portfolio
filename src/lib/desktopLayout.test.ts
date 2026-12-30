@@ -9,10 +9,13 @@ import {
   clampIconPosition,
   closeTopWindowState,
   closeWindowState,
+  computeCompactWindowBottomPx,
   computeProjectWindowOrigin,
   focusWindowState,
   getIconStackZIndex,
+  getMobileIconLabel,
   getWindowDefaults,
+  isCompactViewport,
   isDragDistanceExceeded,
   minimizeWindowState,
   moveWindowState,
@@ -298,4 +301,81 @@ test('window manager handles minimize, restore, reopen, and Escape skipping mini
     DESKTOP_VIEWPORT
   );
   assert.equal(windows[0].minimized, false);
+});
+
+test('isCompactViewport unifies portrait and landscape phones while preserving tablet and desktop', () => {
+  // Portrait & narrow phones
+  assert.equal(isCompactViewport(320, 568), true);
+  assert.equal(isCompactViewport(360, 800), true);
+  assert.equal(isCompactViewport(375, 667), true);
+  assert.equal(isCompactViewport(390, 844), true);
+  assert.equal(isCompactViewport(412, 915), true);
+  // Landscape phones including > 768px wide
+  assert.equal(isCompactViewport(667, 375), true);
+  assert.equal(isCompactViewport(844, 390), true);
+  // Tablet & desktop preserved
+  assert.equal(isCompactViewport(768, 1024), false);
+  assert.equal(isCompactViewport(1363, 936), false);
+  assert.equal(isCompactViewport(1440, 900), false);
+});
+
+test('getMobileIconLabel shortens long project captions without altering short labels', () => {
+  assert.equal(
+    getMobileIconLabel({ label: 'Simpbook – Smart Digital Khata' }),
+    'Simpbook'
+  );
+  assert.equal(
+    getMobileIconLabel({ label: 'AI Job Radar – Intelligent Job Monitoring & Automation' }),
+    'AI Job Radar'
+  );
+  assert.equal(getMobileIconLabel({ label: 'AI Call Auditor' }), 'AI Call Auditor');
+  assert.equal(getMobileIconLabel({ label: 'CAREER ADVISOR' }), 'CAREER ADVISOR');
+  assert.equal(getMobileIconLabel({ label: 'Zunesha' }), 'Zunesha');
+  assert.equal(
+    getMobileIconLabel({ label: 'Autonomous Multi Agent Research Platform' }),
+    'Autonomous Multi'
+  );
+});
+
+test('computeCompactWindowBottomPx guarantees at least 8px clearance above measured Dock', () => {
+  assert.equal(computeCompactWindowBottomPx(70), 80);
+  assert.equal(computeCompactWindowBottomPx(70, 2), 78);
+  assert.equal(computeCompactWindowBottomPx(70, 12), 82);
+  assert.equal(computeCompactWindowBottomPx(Number.NaN), 82);
+  assert.equal(computeCompactWindowBottomPx(-5, 10), 10);
+});
+
+test('openWindowState attaches and preserves window videoUrl cleanly', () => {
+  let windows = openWindowState(
+    [],
+    {
+      id: 'about',
+      kind: 'about',
+      title: 'ABOUT ME',
+      videoUrl: 'https://cdn.example.com/about.mp4',
+    },
+    DESKTOP_VIEWPORT
+  );
+  assert.equal(windows[0]?.videoUrl, 'https://cdn.example.com/about.mp4');
+
+  // Re-opening without specifying a new videoUrl preserves the attached video
+  windows = openWindowState(
+    windows,
+    { id: 'about', kind: 'about', title: 'ABOUT ME' },
+    DESKTOP_VIEWPORT
+  );
+  assert.equal(windows[0]?.videoUrl, 'https://cdn.example.com/about.mp4');
+
+  // Explicitly passing a replacement URL updates it
+  windows = openWindowState(
+    windows,
+    {
+      id: 'about',
+      kind: 'about',
+      title: 'ABOUT ME',
+      videoUrl: 'https://cdn.example.com/about-v2.webm',
+    },
+    DESKTOP_VIEWPORT
+  );
+  assert.equal(windows[0]?.videoUrl, 'https://cdn.example.com/about-v2.webm');
 });

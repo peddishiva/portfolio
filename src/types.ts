@@ -213,6 +213,7 @@ export interface DesktopIconOverride {
   hidden?: boolean;
   order?: number;
   imageUrl?: string;
+  videoUrl?: string;
   isCustom?: boolean;
   targetType?: 'window' | 'external';
   windowKind?: string;

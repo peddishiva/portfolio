@@ -60,6 +60,8 @@ export interface DesktopItem {
   refId?: string;
   /** Optional admin-configured custom thumbnail image URL. */
   imageUrl?: string;
+  /** Optional admin-configured video URL shown paused inside the opened window. */
+  videoUrl?: string;
   /** Optional admin-configured visibility flag. */
   hidden?: boolean;
   /** Optional admin-configured display order. */
@@ -147,6 +149,7 @@ export interface DesktopWindowState {
   kind: DesktopWindowKind;
   title: string;
   refId?: string;
+  videoUrl?: string;
   x: number;
   y: number;
   width: number;
@@ -418,6 +421,7 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       label: ov.label || item.label,
       subtitle: ov.subtitle || item.subtitle,
       imageUrl: ov.imageUrl || undefined,
+      videoUrl: ov.videoUrl || undefined,
       hidden: Boolean(ov.hidden),
       order: typeof ov.order === 'number' ? ov.order : idx,
     };
@@ -448,6 +452,7 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       labelTone: ov.labelTone === 'light' ? 'light' : 'dark',
       refId: !isExternal ? ov.refId : undefined,
       imageUrl: ov.imageUrl || undefined,
+      videoUrl: !isExternal ? ov.videoUrl || undefined : undefined,
       hidden: Boolean(ov.hidden),
       order: typeof ov.order === 'number' ? ov.order : customIdx,
       isCustom: true,
@@ -525,6 +530,41 @@ export function buildDefaultPositions(items: DesktopItem[]): Record<string, Desk
 export const DOCK_FOOTPRINT_PX = 116;
 export const DOCK_WINDOW_CLEARANCE_PX = 16;
 export const DOCK_RESERVED_BOTTOM_PX = DOCK_FOOTPRINT_PX + DOCK_WINDOW_CLEARANCE_PX;
+
+export const COMPACT_WIDTH_BREAKPOINT = 768;
+export const COMPACT_HEIGHT_BREAKPOINT = 520;
+
+/**
+ * Unified responsive mode check used by all desktop/mobile components.
+ * Treats portrait phones (<768px wide) AND landscape phones (<520px tall,
+ * including devices wider than 768px such as 844x390) as compact mobile mode.
+ */
+export function isCompactViewport(width: number, height: number): boolean {
+  return width < COMPACT_WIDTH_BREAKPOINT || height < COMPACT_HEIGHT_BREAKPOINT;
+}
+
+/**
+ * Shortens overly long project labels for the 3-column mobile grid only.
+ * Full project titles remain preserved inside project windows and on desktop.
+ */
+export function getMobileIconLabel(item: Pick<DesktopItem, 'label'>): string {
+  const raw = item.label.trim();
+  const head = raw.split(/\s+[–—]\s+/)[0]?.trim() || raw;
+  if (head.length <= 18) return head;
+  const words = head.split(/\s+/);
+  if (words.length <= 2) return head;
+  return words.slice(0, 2).join(' ');
+}
+
+/** Computes safe bottom offset for compact windows above the measured Dock with >= 8px gap. */
+export function computeCompactWindowBottomPx(
+  dockTotalClearancePx: number,
+  minClearancePx = 10
+): number {
+  const safeDock = Number.isFinite(dockTotalClearancePx) ? Math.max(0, dockTotalClearancePx) : 72;
+  const safeGap = Math.max(8, minClearancePx);
+  return Math.round(safeDock + safeGap);
+}
 
 export function bringIconToFront(stackOrder: string[], id: string): string[] {
   const filtered = stackOrder.filter((itemId) => itemId !== id);
@@ -638,6 +678,7 @@ export interface OpenWindowParams {
   kind: DesktopWindowKind;
   title: string;
   refId?: string;
+  videoUrl?: string;
   launchOrigin?: LaunchOriginRect;
 }
 
@@ -657,6 +698,7 @@ export function openWindowState(
             zIndex: nextZ,
             minimized: false,
             refId: params.refId ?? w.refId,
+            videoUrl: params.videoUrl !== undefined ? params.videoUrl : w.videoUrl,
             title: params.title,
             launchOrigin: params.launchOrigin ?? w.launchOrigin,
           }
@@ -685,6 +727,7 @@ export function openWindowState(
       kind: params.kind,
       title: params.title,
       refId: params.refId,
+      videoUrl: params.videoUrl,
       x: clamped.x,
       y: clamped.y,
       width,

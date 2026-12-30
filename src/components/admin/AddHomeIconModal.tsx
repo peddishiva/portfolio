@@ -38,10 +38,12 @@ export const AddHomeIconModal: React.FC<AddHomeIconModalProps> = ({
   const [artwork, setArtwork] = useState<DesktopArtworkVariant>('career-advisor');
   const [shape, setShape] = useState<'square' | 'wide' | 'portrait'>('square');
   const [imageUrl, setImageUrl] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
   const [posX, setPosX] = useState<number>(Math.round(freeSlot.x));
   const [posY, setPosY] = useState<number>(Math.round(freeSlot.y));
   const [labelTone, setLabelTone] = useState<'dark' | 'light'>('dark');
   const [uploading, setUploading] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleUpload = async (file: File) => {
@@ -59,6 +61,24 @@ export const AddHomeIconModal: React.FC<AddHomeIconModalProps> = ({
       setErrorMsg(err?.message || 'Image upload failed.');
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleUploadVideo = async (file: File) => {
+    setUploadingVideo(true);
+    setErrorMsg(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      form.append('folder', 'videos');
+      const res = await fetch('/api/admin/upload', { method: 'POST', body: form });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body?.error || 'Video upload failed.');
+      setVideoUrl(body.url);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Video upload failed.');
+    } finally {
+      setUploadingVideo(false);
     }
   };
 
@@ -85,6 +105,11 @@ export const AddHomeIconModal: React.FC<AddHomeIconModalProps> = ({
       return;
     }
 
+    if (targetType === 'window' && videoUrl.trim() && !safeAssetUrl(videoUrl, '')) {
+      setErrorMsg('Invalid video URL. Use /assets/... or https://...');
+      return;
+    }
+
     const slug = cleanLabel
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
@@ -108,6 +133,10 @@ export const AddHomeIconModal: React.FC<AddHomeIconModalProps> = ({
       artwork,
       shape,
       imageUrl: imageUrl.trim() ? safeAssetUrl(imageUrl, '') : undefined,
+      videoUrl:
+        targetType === 'window' && windowKind !== 'contact' && videoUrl.trim()
+          ? safeAssetUrl(videoUrl, '')
+          : undefined,
       posX: Math.max(5, Math.min(95, Math.round(posX))),
       posY: Math.max(7, Math.min(81, Math.round(posY))),
       labelTone,
@@ -423,6 +452,42 @@ export const AddHomeIconModal: React.FC<AddHomeIconModalProps> = ({
           </div>
         </div>
 
+        {targetType === 'window' && windowKind !== 'contact' && (
+          <div>
+            <label
+              htmlFor="new-icon-video"
+              className="block text-[9px] font-mono uppercase tracking-wider text-[#666666] dark:text-[#888888] mb-1"
+            >
+              Window Video URL (optional · holds paused until clicked)
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="new-icon-video"
+                type="text"
+                placeholder="Upload MP4/WebM/MOV or paste /assets/... or https://..."
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+                className="flex-1 min-w-0 bg-[#F5F5F2] dark:bg-[#111111] border border-[#D8D8D5] dark:border-[#333333] px-2.5 py-2 text-xs font-mono"
+              />
+              <label className="inline-flex items-center gap-1.5 px-3 border border-[#D8D8D5] dark:border-[#333333] text-xs font-mono hover:bg-[#F5F5F2] dark:hover:bg-[#222222] cursor-pointer shrink-0">
+                {uploadingVideo ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                <span>{uploadingVideo ? 'Uploading…' : 'Upload'}</span>
+                <input
+                  type="file"
+                  accept="video/mp4,video/webm,video/quicktime,video/ogg"
+                  className="hidden"
+                  disabled={uploadingVideo}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) handleUploadVideo(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
         {/* Position & Label Contrast */}
         <div className="grid grid-cols-3 gap-3">
           <div>
@@ -488,7 +553,7 @@ export const AddHomeIconModal: React.FC<AddHomeIconModalProps> = ({
           </button>
           <button
             type="submit"
-            disabled={uploading}
+            disabled={uploading || uploadingVideo}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-bold uppercase tracking-wider bg-[#111111] text-[#F5F5F2] dark:bg-[#F5F5F2] dark:text-[#111111] hover:opacity-90 disabled:opacity-60 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />

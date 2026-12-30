@@ -458,4 +458,50 @@ test('normalizeUiCopy and buildDesktopItems exclude deleted built-in icons while
   assert.equal(modifiedData.signals.languages.length, portfolioData.signals.languages.length);
 });
 
+test('normalizeIconOverrides and buildDesktopItems sanitize and propagate window videoUrl safely', () => {
+  const overrides = normalizeIconOverrides({
+    'icon-about': {
+      videoUrl: 'https://cdn.example.com/intro.mp4',
+    },
+    'icon-toolkit': {
+      videoUrl: 'javascript:alert(1)',
+    },
+    'custom-demo': {
+      label: 'DEMO',
+      isCustom: true,
+      targetType: 'window',
+      windowKind: 'about',
+      videoUrl: '/assets/demo.webm',
+      order: 20,
+    },
+    'custom-link': {
+      label: 'EXT',
+      isCustom: true,
+      targetType: 'external',
+      href: 'https://example.com',
+      videoUrl: 'https://cdn.example.com/should-not-apply.mp4',
+      order: 21,
+    },
+  });
+
+  assert.equal(overrides['icon-about']?.videoUrl, 'https://cdn.example.com/intro.mp4');
+  assert.equal(overrides['icon-toolkit']?.videoUrl, undefined);
+  assert.equal(overrides['custom-demo']?.videoUrl, '/assets/demo.webm');
+
+  const modifiedData = applyPortfolioRowsToData(portfolioData, {
+    siteSettings: {
+      wallpaper_url: DEFAULT_WALLPAPER_URL,
+      accent_color: '#1D6DF3',
+      icon_overrides: overrides,
+      dock_config: {},
+      ui_copy: {},
+    },
+  });
+
+  const publicItems = buildDesktopItems(modifiedData);
+  assert.equal(publicItems.find((i) => i.id === 'icon-about')?.videoUrl, 'https://cdn.example.com/intro.mp4');
+  assert.equal(publicItems.find((i) => i.id === 'icon-toolkit')?.videoUrl, undefined);
+  assert.equal(publicItems.find((i) => i.id === 'custom-demo')?.videoUrl, '/assets/demo.webm');
+  assert.equal(publicItems.find((i) => i.id === 'custom-link')?.videoUrl, undefined);
+});
 
