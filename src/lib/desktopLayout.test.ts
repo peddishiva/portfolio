@@ -2,12 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { portfolioData } from '../data/portfolioData';
 import {
+  DOCK_RESERVED_BOTTOM_PX,
+  bringIconToFront,
   buildDefaultPositions,
   buildDesktopItems,
   clampIconPosition,
   closeTopWindowState,
   closeWindowState,
+  computeProjectWindowOrigin,
   focusWindowState,
+  getIconStackZIndex,
+  getWindowDefaults,
   isDragDistanceExceeded,
   minimizeWindowState,
   moveWindowState,
@@ -69,32 +74,54 @@ test('buildDesktopItems maps the 14 selected desktop icons including Simpbook, Z
   }
 });
 
-test('buildDesktopItems avoids pairwise overlaps and keeps center eye/nose/mouth clear', () => {
+test('buildDesktopItems uses intentional overlapping clusters across the portrait with light labels', () => {
   const items = buildDesktopItems(portfolioData);
 
+  // All built-in items use crisp off-white uppercase labels
+  for (const item of items) {
+    assert.equal(item.labelTone, 'light', `${item.id} should use light label tone`);
+  }
+
+  // At least one cluster intentionally overlaps/sits close together while protecting caption readability
+  let closePairs = 0;
   for (let i = 0; i < items.length; i += 1) {
     for (let j = i + 1; j < items.length; j += 1) {
       const a = items[i];
       const b = items[j];
       const dx = Math.abs(a.defaultPosition.x - b.defaultPosition.x);
       const dy = Math.abs(a.defaultPosition.y - b.defaultPosition.y);
-      const tooClose = dx < 7.5 && dy < 10;
-      assert.equal(
-        tooClose,
-        false,
-        `Icons ${a.id} (${a.defaultPosition.x},${a.defaultPosition.y}) and ${b.id} (${b.defaultPosition.x},${b.defaultPosition.y}) are too close`
-      );
+      if (dx < 9.5 && dy < 12) {
+        closePairs += 1;
+      }
     }
   }
+  assert.ok(closePairs >= 1, 'Expected intentional tight icon clusters');
 
-  // Keep Shiva's eyes, nose, and mouth corridor completely unobstructed
-  for (const item of items) {
-    const inFaceZone =
+  // Portrait band intentionally hosts clustered items rather than avoiding the center
+  const inPortraitCluster = items.filter(
+    (item) =>
       item.defaultPosition.x > 33 &&
       item.defaultPosition.x < 53 &&
       item.defaultPosition.y > 25 &&
-      item.defaultPosition.y < 57;
-    assert.equal(inFaceZone, false, `${item.id} encroaches on the central face features`);
+      item.defaultPosition.y < 57
+  );
+  assert.ok(inPortraitCluster.length >= 3, 'Expected clustered items across the portrait');
+});
+
+test('bringIconToFront and getIconStackZIndex persist stacking order strictly below windows', () => {
+  let order = ['a', 'b', 'c'];
+  assert.equal(getIconStackZIndex(order, 'a'), 10);
+  assert.equal(getIconStackZIndex(order, 'c'), 12);
+
+  order = bringIconToFront(order, 'a');
+  assert.deepEqual(order, ['b', 'c', 'a']);
+  assert.ok(getIconStackZIndex(order, 'a') > getIconStackZIndex(order, 'c'));
+
+  // Capped strictly below window z-index base (40) even with many items
+  const many = Array.from({ length: 40 }, (_, i) => `item-${i}`);
+  for (const id of many) {
+    const z = getIconStackZIndex(many, id);
+    assert.ok(z >= 10 && z <= 31, `Expected z-index ${z} within [10, 31]`);
   }
 });
 
@@ -143,20 +170,30 @@ test('buildDesktopItems matches Call Auditor, Career Advisor, Simpbook, Job-Rada
   assert.equal(devopsIcon?.refId, 'uuid-devops');
   assert.equal(devopsIcon?.label, 'AutoDevOps AI');
 
-  for (let i = 0; i < items.length; i += 1) {
-    for (let j = i + 1; j < items.length; j += 1) {
-      const a = items[i];
-      const b = items[j];
-      const tooClose =
-        Math.abs(a.defaultPosition.x - b.defaultPosition.x) < 7.5 &&
-        Math.abs(a.defaultPosition.y - b.defaultPosition.y) < 10;
-      assert.equal(
-        tooClose,
-        false,
-        `Icons ${a.id} (${a.defaultPosition.x},${a.defaultPosition.y}) and ${b.id} (${b.defaultPosition.x},${b.defaultPosition.y}) overlap`
-      );
-    }
+  for (const item of items) {
+    const clamped = clampIconPosition(item.defaultPosition);
+    assert.equal(item.defaultPosition.x, clamped.x, `${item.id} x should be within bounds`);
+    assert.equal(item.defaultPosition.y, clamped.y, `${item.id} y should be within bounds`);
   }
+  assert.equal(items.length, 15, `Expected 15 desktop icons with Job-Radar included, got ${items.length}`);
+});
+
+test('project windows match Finder proportions (545x562 at 1363x936), vary origins, and clear raised Dock', () => {
+  const refViewport = { width: 1363, height: 936 };
+  const defaults = getWindowDefaults('project', refViewport);
+  assert.deepEqual(defaults, { width: 545, height: 562 });
+
+  const originA = computeProjectWindowOrigin('proj-1', defaults.width, defaults.height, refViewport, 0);
+  const originB = computeProjectWindowOrigin('proj-2', defaults.width, defaults.height, refViewport, 1);
+  assert.ok(originA.x !== originB.x || originA.y !== originB.y, 'Project windows should vary starting positions');
+  assert.ok(
+    originA.y + defaults.height <= refViewport.height - DOCK_RESERVED_BOTTOM_PX + 1,
+    'Project window A must clear the raised Dock footprint'
+  );
+  assert.ok(
+    originB.y + defaults.height <= refViewport.height - DOCK_RESERVED_BOTTOM_PX + 1,
+    'Project window B must clear the raised Dock footprint'
+  );
 });
 
 test('clampIconPosition enforces safe edges', () => {

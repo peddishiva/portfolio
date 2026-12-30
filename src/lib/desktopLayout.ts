@@ -219,7 +219,7 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
 
   const items: DesktopItem[] = [];
 
-  // Left inner cluster hugging the portrait profile
+  // Left cluster (overlapping portrait-hugging Finder composition)
   if (callAuditor) {
     items.push({
       id: 'icon-proj-1',
@@ -228,8 +228,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       kind: 'project',
       artwork: 'call-auditor',
       shape: 'wide',
-      defaultPosition: { x: 24, y: 21 },
-      labelTone: 'dark',
+      defaultPosition: { x: 39, y: 28 },
+      labelTone: 'light',
       refId: callAuditor.id,
     });
   }
@@ -242,8 +242,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       kind: 'project',
       artwork: 'simpbook',
       shape: 'portrait',
-      defaultPosition: { x: 10, y: 20 },
-      labelTone: 'dark',
+      defaultPosition: { x: 22, y: 22 },
+      labelTone: 'light',
       refId: simpbook.id,
     });
   }
@@ -256,8 +256,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       kind: 'project',
       artwork: 'zunesha',
       shape: 'portrait',
-      defaultPosition: { x: 9, y: 54 },
-      labelTone: 'dark',
+      defaultPosition: { x: 21, y: 40 },
+      labelTone: 'light',
       refId: zunesha.id,
     });
   }
@@ -269,8 +269,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     kind: 'experience',
     artwork: 'infosys',
     shape: 'square',
-    defaultPosition: { x: 16, y: 37 },
-    labelTone: 'dark',
+    defaultPosition: { x: 31, y: 20 },
+    labelTone: 'light',
     refId: 'exp-1',
   });
 
@@ -282,8 +282,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       kind: 'project',
       artwork: 'career-advisor',
       shape: 'square',
-      defaultPosition: { x: 26, y: 46 },
-      labelTone: 'dark',
+      defaultPosition: { x: 39, y: 40 },
+      labelTone: 'light',
       refId: careerAdvisor.id,
     });
   }
@@ -296,8 +296,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       kind: 'project',
       artwork: 'job-radar',
       shape: 'wide',
-      defaultPosition: { x: 89, y: 17 },
-      labelTone: 'dark',
+      defaultPosition: { x: 77, y: 31 },
+      labelTone: 'light',
       refId: jobRadar.id,
     });
   }
@@ -310,8 +310,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
       kind: 'project',
       artwork: 'autodevops',
       shape: 'square',
-      defaultPosition: { x: 90, y: 40 },
-      labelTone: 'dark',
+      defaultPosition: { x: 59, y: 67 },
+      labelTone: 'light',
       refId: autoDevOps.id,
     });
   }
@@ -323,12 +323,11 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     kind: 'credentials',
     artwork: 'credentials',
     shape: 'wide',
-    defaultPosition: { x: 20, y: 66 },
-    labelTone: 'dark',
+    defaultPosition: { x: 24, y: 66 },
+    labelTone: 'light',
   });
 
-  // Hair & back-of-head cluster (white labels over dark silhouette!)
-
+  // Across the portrait cluster
   items.push({
     id: 'icon-community',
     label: 'GDGoC LEAD',
@@ -336,11 +335,10 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     kind: 'community',
     artwork: 'gdgoc',
     shape: 'square',
-    defaultPosition: { x: 58, y: 49 },
+    defaultPosition: { x: 47, y: 36 },
     labelTone: 'light',
   });
 
-  // Neck & shoulder cluster
   items.push({
     id: 'icon-education',
     label: 'B.TECH AI-ML',
@@ -348,8 +346,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     kind: 'education',
     artwork: 'education',
     shape: 'square',
-    defaultPosition: { x: 42, y: 69 },
-    labelTone: 'dark',
+    defaultPosition: { x: 30, y: 53 },
+    labelTone: 'light',
   });
 
   items.push({
@@ -359,7 +357,7 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     kind: 'toolkit',
     artwork: 'toolkit',
     shape: 'square',
-    defaultPosition: { x: 51, y: 74 },
+    defaultPosition: { x: 49, y: 49 },
     labelTone: 'light',
   });
 
@@ -370,11 +368,11 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     kind: 'languages',
     artwork: 'languages',
     shape: 'square',
-    defaultPosition: { x: 60, y: 67 },
-    labelTone: 'dark',
+    defaultPosition: { x: 40, y: 58 },
+    labelTone: 'light',
   });
 
-  // Right creative cluster
+  // Right and lower clusters
   items.push({
     id: 'icon-about',
     label: 'ABOUT.TXT',
@@ -382,8 +380,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     kind: 'about',
     artwork: 'about',
     shape: 'portrait',
-    defaultPosition: { x: 76, y: 28 },
-    labelTone: 'dark',
+    defaultPosition: { x: 66, y: 17 },
+    labelTone: 'light',
   });
 
   items.push({
@@ -393,8 +391,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     kind: 'community',
     artwork: 'hackathon',
     shape: 'wide',
-    defaultPosition: { x: 79, y: 51 },
-    labelTone: 'dark',
+    defaultPosition: { x: 82, y: 44 },
+    labelTone: 'light',
     refId: 'hackathon',
   });
 
@@ -405,8 +403,8 @@ export function buildDesktopItems(data: PortfolioData): DesktopItem[] {
     kind: 'contact',
     artwork: 'contact',
     shape: 'square',
-    defaultPosition: { x: 79, y: 72 },
-    labelTone: 'dark',
+    defaultPosition: { x: 89, y: 56 },
+    labelTone: 'light',
   });
 
   const overrides = data.settings?.iconOverrides ?? {};
@@ -523,30 +521,62 @@ export function buildDefaultPositions(items: DesktopItem[]): Record<string, Desk
   return map;
 }
 
+/** Raised Dock footprint: 50px bottom offset + 66px Dock height = 116px. */
+export const DOCK_FOOTPRINT_PX = 116;
+export const DOCK_WINDOW_CLEARANCE_PX = 16;
+export const DOCK_RESERVED_BOTTOM_PX = DOCK_FOOTPRINT_PX + DOCK_WINDOW_CLEARANCE_PX;
+
+export function bringIconToFront(stackOrder: string[], id: string): string[] {
+  const filtered = stackOrder.filter((itemId) => itemId !== id);
+  filtered.push(id);
+  return filtered;
+}
+
+export function getIconStackZIndex(
+  stackOrder: string[],
+  id: string,
+  baseZ = 10,
+  maxZ = 31
+): number {
+  const idx = stackOrder.indexOf(id);
+  if (idx === -1) return baseZ;
+  if (stackOrder.length <= 1) return baseZ;
+  const span = Math.max(0, maxZ - baseZ);
+  if (idx < span) return baseZ + idx;
+  return maxZ;
+}
+
 export function getWindowDefaults(
   kind: DesktopWindowKind,
   viewport: ViewportBounds
 ): { width: number; height: number } {
   const vw = Math.max(360, viewport.width);
   const vh = Math.max(500, viewport.height);
+  const maxAllowedW = Math.max(320, vw - 48);
+  const maxAllowedH = Math.max(280, vh - DOCK_RESERVED_BOTTOM_PX - 24);
 
-  const presets: Record<DesktopWindowKind, { w: number; h: number }> = {
-    project: { w: 780, h: 580 },
-    'projects-index': { w: 760, h: 540 },
-    about: { w: 660, h: 540 },
-    toolkit: { w: 740, h: 540 },
-    experience: { w: 720, h: 560 },
-    community: { w: 700, h: 540 },
-    credentials: { w: 760, h: 580 },
-    education: { w: 600, h: 460 },
-    languages: { w: 540, h: 400 },
-    contact: { w: 650, h: 630 },
+  if (kind === 'project') {
+    const width = Math.round(Math.min(maxAllowedW, Math.min(720, Math.max(460, vw * 0.4))));
+    const height = Math.round(Math.min(maxAllowedH, Math.min(680, Math.max(440, vh * 0.6))));
+    return { width, height };
+  }
+
+  const presets: Record<Exclude<DesktopWindowKind, 'project'>, { w: number; h: number }> = {
+    'projects-index': { w: 740, h: 540 },
+    about: { w: 620, h: 540 },
+    toolkit: { w: 720, h: 540 },
+    experience: { w: 680, h: 560 },
+    community: { w: 680, h: 540 },
+    credentials: { w: 720, h: 560 },
+    education: { w: 580, h: 460 },
+    languages: { w: 520, h: 400 },
+    contact: { w: 620, h: 610 },
   };
 
   const preset = presets[kind];
   return {
-    width: Math.min(preset.w, vw - 48),
-    height: Math.min(preset.h, vh - 120),
+    width: Math.min(preset.w, maxAllowedW),
+    height: Math.min(preset.h, maxAllowedH),
   };
 }
 
@@ -564,11 +594,43 @@ export function clampWindowPosition(
   const minX = 16 - Math.floor(width * 0.4);
   const maxX = Math.max(minX, viewport.width - Math.floor(width * 0.55));
   const minY = 24;
-  const maxY = Math.max(minY, viewport.height - 116);
+  const maxY = Math.max(minY, viewport.height - DOCK_RESERVED_BOTTOM_PX);
   return {
     x: Math.min(maxX, Math.max(minX, x)),
     y: Math.min(maxY, Math.max(minY, y)),
   };
+}
+
+const PROJECT_ORIGIN_ANCHORS: { xPct: number; yPct: number }[] = [
+  { xPct: 0.14, yPct: 0.11 },
+  { xPct: 0.45, yPct: 0.12 },
+  { xPct: 0.28, yPct: 0.16 },
+  { xPct: 0.51, yPct: 0.19 },
+  { xPct: 0.18, yPct: 0.21 },
+  { xPct: 0.37, yPct: 0.09 },
+];
+
+export function computeProjectWindowOrigin(
+  id: string,
+  width: number,
+  height: number,
+  viewport: ViewportBounds,
+  openCount: number
+): { x: number; y: number } {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  const anchor = PROJECT_ORIGIN_ANCHORS[(hash + openCount) % PROJECT_ORIGIN_ANCHORS.length];
+  const rawX = Math.round(viewport.width * anchor.xPct);
+  const maxTopForFullHeight = Math.max(24, viewport.height - DOCK_RESERVED_BOTTOM_PX - height);
+  const rawY = Math.round(Math.min(maxTopForFullHeight, viewport.height * anchor.yPct));
+  return clampWindowPosition(
+    Math.min(rawX, Math.max(24, viewport.width - width - 24)),
+    rawY,
+    width,
+    viewport
+  );
 }
 
 export interface OpenWindowParams {
@@ -603,10 +665,18 @@ export function openWindowState(
   }
 
   const { width, height } = getWindowDefaults(params.kind, viewport);
-  const cascade = (windows.length % 5) * 26;
-  const centeredX = Math.round((viewport.width - width) / 2) + cascade - 20;
-  const centeredY = Math.round((viewport.height - height) / 2) + cascade - 28;
-  const clamped = clampWindowPosition(centeredX, centeredY, width, viewport);
+  const clamped =
+    params.kind === 'project'
+      ? computeProjectWindowOrigin(params.id, width, height, viewport, windows.length)
+      : (() => {
+          const cascade = (windows.length % 5) * 26;
+          const centeredX = Math.round((viewport.width - width) / 2) + cascade - 20;
+          const maxTop = Math.max(24, viewport.height - DOCK_RESERVED_BOTTOM_PX - height);
+          const centeredY = Math.round(
+            Math.min(maxTop, (viewport.height - DOCK_RESERVED_BOTTOM_PX - height) / 2 + cascade)
+          );
+          return clampWindowPosition(centeredX, centeredY, width, viewport);
+        })();
 
   return [
     ...windows,
@@ -708,7 +778,7 @@ export function resizeWindowState(
   return windows.map((w) => {
     if (w.id !== id || w.maximized) return w;
     const maxW = Math.max(MIN_WINDOW_WIDTH, viewport.width - 24);
-    const maxH = Math.max(MIN_WINDOW_HEIGHT, viewport.height - 110);
+    const maxH = Math.max(MIN_WINDOW_HEIGHT, viewport.height - DOCK_RESERVED_BOTTOM_PX - 16);
     const nextWidth = Math.round(Math.min(maxW, Math.max(MIN_WINDOW_WIDTH, width)));
     const nextHeight = Math.round(Math.min(maxH, Math.max(MIN_WINDOW_HEIGHT, height)));
     const clamped = clampWindowPosition(w.x, w.y, nextWidth, viewport);
@@ -727,7 +797,7 @@ export function clampAllWindowsToViewport(
   viewport: ViewportBounds
 ): DesktopWindowState[] {
   const maxW = Math.max(320, viewport.width - 32);
-  const maxH = Math.max(260, viewport.height - 116);
+  const maxH = Math.max(260, viewport.height - DOCK_RESERVED_BOTTOM_PX - 16);
   let changed = false;
 
   const next = windows.map((w) => {

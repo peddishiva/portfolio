@@ -538,81 +538,93 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         ['--dock-icon-size' as string]: `${clampedIconSize}px`,
         ['--dock-mobile-icon-size' as string]: `${mobile40Size}px`,
         ['--dock-mobile-icon-size-sm' as string]: `${mobile36Size}px`,
-        boxShadow:
-          '0 16px 40px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 -1px 0 rgba(0, 0, 0, 0.07)',
       }}
-      className="mac-dock-arrive fixed bottom-3 sm:bottom-4 left-1/2 -translate-x-1/2 z-[80] overflow-visible max-w-[calc(100vw-16px)] px-2 sm:px-3.5 py-2 sm:py-[9px] rounded-[20px] bg-white/56 backdrop-blur-2xl backdrop-saturate-[1.85] border border-white/65 flex items-center gap-[5px] sm:gap-[9px]"
+      className="mac-dock-arrive fixed bottom-3 sm:bottom-[50px] left-1/2 -translate-x-1/2 z-[80] overflow-visible max-w-[calc(100vw-20px)] sm:h-[66px] px-2 sm:px-3.5 lg:px-[20px] py-2 sm:py-0 flex items-center gap-[5px] sm:gap-[9px] lg:gap-[15px]"
     >
+      {/* Translucent glass surface behind opaque icons (zero backdrop blur, zero bright border) */}
+      <div
+        aria-hidden="true"
+        data-dock-glass="true"
+        style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.10)',
+          borderRadius: '15px',
+          boxShadow: '1px 2px 3px rgba(0, 0, 0, 0.25)',
+        }}
+        className="pointer-events-none absolute inset-0"
+      />
+
       {/* Core Stack App Squircles */}
-      {orderedStack.map((id) => renderDockNode(id))}
-      {orderedStack.length > 0 && orderedApps.length > 0 && (
-        <DockDivider hideOnMobile={stackAllHiddenOnMobile || appsAllHiddenOnMobile} />
-      )}
+      <div className="relative z-10 flex items-center gap-[5px] sm:gap-[9px] lg:gap-[15px] overflow-visible">
+        {orderedStack.map((id) => renderDockNode(id))}
+        {orderedStack.length > 0 && orderedApps.length > 0 && (
+          <DockDivider hideOnMobile={stackAllHiddenOnMobile || appsAllHiddenOnMobile} />
+        )}
 
-      {/* macOS App Style Portfolio Icons */}
-      {orderedApps.map((id) => renderDockNode(id))}
-      {orderedSocial.length > 0 && (orderedApps.length > 0 || orderedStack.length > 0) && (
-        <DockDivider
-          hideOnMobile={
-            socialAllHiddenOnMobile || (appsAllHiddenOnMobile && stackAllHiddenOnMobile)
-          }
-        />
-      )}
+        {/* macOS App Style Portfolio Icons */}
+        {orderedApps.map((id) => renderDockNode(id))}
+        {orderedSocial.length > 0 && (orderedApps.length > 0 || orderedStack.length > 0) && (
+          <DockDivider
+            hideOnMobile={
+              socialAllHiddenOnMobile || (appsAllHiddenOnMobile && stackAllHiddenOnMobile)
+            }
+          />
+        )}
 
-      {/* Authentic MacBook-style Social & Mail Icons */}
-      {orderedSocial.map((id) => renderDockNode(id))}
+        {/* Authentic MacBook-style Social & Mail Icons */}
+        {orderedSocial.map((id) => renderDockNode(id))}
 
-      {/* Minimized Windows Tray (just like macOS Dock right section) */}
-      {minimizedWindows.length > 0 && (
-        <>
-          <DockDivider />
-          <div className="flex items-center gap-[5px] sm:gap-[9px] max-w-[116px] sm:max-w-none overflow-x-auto sm:overflow-visible no-scrollbar">
-            {minimizedWindows.map((win) => (
-              <DockItem
-                key={win.id}
-                label={`Restore ${win.title}`}
-                dataDockWindow={win.id}
-                onClick={() => onRestoreWindow(win.id)}
-                className="bg-gradient-to-b from-[#FFFFFF] to-[#EAEAEF] border border-black/15 p-0 overflow-hidden"
-              >
-                <div className="w-full h-full flex flex-col">
-                  <div className="h-[10px] px-1 bg-[#F2F2F5] border-b border-black/10 flex items-center gap-[2px]">
-                    <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#FF5F57]" />
-                    <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#FEBC2E]" />
-                    <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#28C840]" />
+        {/* Minimized Windows Tray (just like macOS Dock right section) */}
+        {minimizedWindows.length > 0 && (
+          <>
+            <DockDivider />
+            <div className="flex items-center gap-[5px] sm:gap-[9px] lg:gap-[15px] max-w-[116px] sm:max-w-none overflow-x-auto sm:overflow-visible no-scrollbar">
+              {minimizedWindows.map((win) => (
+                <DockItem
+                  key={win.id}
+                  label={`Restore ${win.title}`}
+                  dataDockWindow={win.id}
+                  onClick={() => onRestoreWindow(win.id)}
+                  className="bg-gradient-to-b from-[#FFFFFF] to-[#EAEAEF] border border-black/15 p-0 overflow-hidden"
+                >
+                  <div className="w-full h-full flex flex-col">
+                    <div className="h-[10px] px-1 bg-[#F2F2F5] border-b border-black/10 flex items-center gap-[2px]">
+                      <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#FF5F57]" />
+                      <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#FEBC2E]" />
+                      <span className="w-[3.5px] h-[3.5px] rounded-full bg-[#28C840]" />
+                    </div>
+                    <div className="flex-1 flex flex-col items-center justify-center px-0.5 gap-[2px]">
+                      <span className="font-sans text-[6px] font-semibold tracking-tight uppercase text-[#18181B] leading-none truncate w-full text-center">
+                        {win.title.split(' ')[0]}
+                      </span>
+                      <span className="w-5 h-[2px] rounded-full bg-black/15" />
+                      <span className="w-4 h-[2px] rounded-full bg-black/10" />
+                    </div>
                   </div>
-                  <div className="flex-1 flex flex-col items-center justify-center px-0.5 gap-[2px]">
-                    <span className="font-sans text-[6px] font-semibold tracking-tight uppercase text-[#18181B] leading-none truncate w-full text-center">
-                      {win.title.split(' ')[0]}
-                    </span>
-                    <span className="w-5 h-[2px] rounded-full bg-black/15" />
-                    <span className="w-4 h-[2px] rounded-full bg-black/10" />
-                  </div>
-                </div>
-              </DockItem>
-            ))}
-          </div>
-        </>
-      )}
+                </DockItem>
+              ))}
+            </div>
+          </>
+        )}
 
-      {tidyMeta && (
-        <>
-          <DockDivider hideOnMobile={tidyMeta.hideOnMobile} />
-          <DockItem
-            label={tidyMeta.label}
-            hideOnMobile={tidyMeta.hideOnMobile}
-            dataMinimizeTarget
-            onClick={onResetIcons}
-            className={getDockItemSurfaceClass('util-tidy', Boolean(tidyMeta.imageUrl))}
-          >
-            <DockIconArtwork
-              dockId="util-tidy"
-              imageUrl={tidyMeta.imageUrl}
-              alt={tidyMeta.label}
-            />
-          </DockItem>
-        </>
-      )}
+        {tidyMeta && (
+          <>
+            <DockDivider hideOnMobile={tidyMeta.hideOnMobile} />
+            <DockItem
+              label={tidyMeta.label}
+              hideOnMobile={tidyMeta.hideOnMobile}
+              dataMinimizeTarget
+              onClick={onResetIcons}
+              className={getDockItemSurfaceClass('util-tidy', Boolean(tidyMeta.imageUrl))}
+            >
+              <DockIconArtwork
+                dockId="util-tidy"
+                imageUrl={tidyMeta.imageUrl}
+                alt={tidyMeta.label}
+              />
+            </DockItem>
+          </>
+        )}
+      </div>
     </nav>
   );
 };

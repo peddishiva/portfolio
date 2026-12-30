@@ -3,9 +3,28 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Maximize2, Minimize2, Minus, X } from 'lucide-react';
-import type { DesktopWindowState } from '@/lib/desktopLayout';
+import { DOCK_RESERVED_BOTTOM_PX, type DesktopWindowState } from '@/lib/desktopLayout';
 import type { GenieRect } from '@/lib/genieMath';
 import { resolveGenieTargetRect, startGenieOverlayAnimation } from '@/lib/runGenieAnimation';
+
+function readComputedScale(transform: string): number {
+  if (!transform || transform === 'none') return 1;
+  try {
+    if (typeof DOMMatrixReadOnly === 'function') {
+      const m = new DOMMatrixReadOnly(transform);
+      const sx = Math.hypot(m.a, m.b);
+      return Number.isFinite(sx) && sx > 0 ? sx : 1;
+    }
+  } catch {
+    // fallback below
+  }
+  const match = transform.match(/matrix\(([^,]+),/);
+  if (match) {
+    const parsed = Number.parseFloat(match[1]);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+  }
+  return 1;
+}
 
 interface DesktopWindowProps {
   win: DesktopWindowState;
@@ -130,9 +149,9 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
     };
   }, [cancelLaunchAnim]);
 
-  // Initial window open animation (all viewports: desktop, laptop, tablet, mobile):
-  // Clear, smooth macOS Quick Zoom + Fade In (scale 0.84 + subtle 12px lift -> 1, opacity 0 -> target).
-  // Distinct from restoring a minimized window, which uses the reverse 28-strip Genie overlay.
+  // Initial window open animation (all viewports):
+  // Fixed-center scale 0.50 -> 1.005 -> 1.000 coupled directly to opacity = clamp(progress, 0, 1).
+  // No vertical translation, no layout/filter/shadow animation during zoom.
   useLayoutEffect(() => {
     if (hasLaunchedRef.current || win.minimized || justRestored) return;
     hasLaunchedRef.current = true;
@@ -148,20 +167,26 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
     el.style.willChange = 'transform, opacity';
     setOpening(true);
 
+    const launchStops = [
+      { offset: 0.0, progress: 0.0 },
+      { offset: 0.16, progress: 0.34 },
+      { offset: 0.32, progress: 0.59 },
+      { offset: 0.48, progress: 0.78 },
+      { offset: 0.64, progress: 0.91 },
+      { offset: 0.78, progress: 0.985 },
+      { offset: 0.89, progress: 1.01 },
+      { offset: 1.0, progress: 1.0 },
+    ];
+
     const anim = el.animate(
-      [
-        {
-          transform: 'scale(0.84) translate3d(0, 12px, 0)',
-          opacity: 0,
-        },
-        {
-          transform: 'scale(1) translate3d(0, 0, 0)',
-          opacity: targetOpacity,
-        },
-      ],
+      launchStops.map(({ offset, progress }) => ({
+        offset,
+        transform: `scale(${(0.5 + 0.5 * progress).toFixed(4)})`,
+        opacity: Math.min(1, Math.max(0, progress)) * targetOpacity,
+      })),
       {
         duration: 320,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        easing: 'linear',
         fill: 'backwards',
       }
     );
@@ -296,23 +321,35 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
       return;
     }
 
-    // Read live computed opacity & transform if closing mid-open so exit never snaps
+    // Read live computed opacity & scale if closing mid-open so exit never snaps
     const cs = window.getComputedStyle(el);
     const startOpacity = Number.parseFloat(cs.opacity);
-    const safeOpacity = Number.isFinite(startOpacity) ? startOpacity : 1;
-    const startTransform = cs.transform && cs.transform !== 'none' ? cs.transform : 'scale(1)';
+    const safeOpacity = Number.isFinite(startOpacity) ? Math.min(1, Math.max(0, startOpacity)) : 1;
+    const startScale = readComputedScale(cs.transform);
+    const clampedStartScale = Math.min(1.02, Math.max(0.5, startScale));
+    const closeFactors = [
+      { offset: 0.0, ratio: 1.0 },
+      { offset: 0.28, ratio: 0.65 },
+      { offset: 0.54, ratio: 0.382 }, // ~scale 0.691 / opacity 0.383 from full open
+      { offset: 0.78, ratio: 0.19 },  // ~scale 0.595 / opacity 0.190 from full open
+      { offset: 1.0, ratio: 0.0 },
+    ];
 
     cancelLaunchAnim();
     setClosing(true);
     el.style.willChange = 'transform, opacity';
     const anim = el.animate(
-      [
-        { transform: startTransform, opacity: safeOpacity },
-        { transform: 'scale(0.84) translate3d(0, 8px, 0)', opacity: 0 },
-      ],
+      closeFactors.map(({ offset, ratio }) => {
+        const scale = 0.5 + (clampedStartScale - 0.5) * ratio;
+        return {
+          offset,
+          transform: `scale(${scale.toFixed(4)})`,
+          opacity: safeOpacity * ratio,
+        };
+      }),
       {
         duration: 240,
-        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
+        easing: 'linear',
         fill: 'forwards',
       }
     );
@@ -436,7 +473,10 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         if (!el) return;
         const { dw, dh } = resizeDeltaRef.current;
         const nextW = Math.max(360, Math.min(window.innerWidth - 24, state.originW + dw));
-        const nextH = Math.max(280, Math.min(window.innerHeight - 110, state.originH + dh));
+        const nextH = Math.max(
+          280,
+          Math.min(window.innerHeight - DOCK_RESERVED_BOTTOM_PX - 16, state.originH + dh)
+        );
         el.style.width = `${nextW}px`;
         el.style.height = `${nextH}px`;
       });
@@ -476,7 +516,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         left: 20,
         top: 24,
         width: 'calc(100vw - 40px)',
-        height: 'calc(100dvh - 118px)',
+        height: `calc(100dvh - ${DOCK_RESERVED_BOTTOM_PX + 24}px)`,
         zIndex: win.zIndex,
       }
     : {
@@ -508,21 +548,21 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         if (!hideLiveWindow && !closing && !win.minimized) onFocus(win.id);
       }}
       style={desktopStyle}
-      className={`flex flex-col overflow-hidden bg-white/95 backdrop-blur-2xl backdrop-saturate-[1.5] border border-black/10 ${
+      className={`flex flex-col overflow-hidden bg-[#EFEBEA] border border-black/10 ${
         dragging || resizing || hideLiveWindow || opening || closing
           ? 'transition-none'
           : 'transition-[left,top,width,height,box-shadow,opacity] duration-[260ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
       } ${
         isMobile
-          ? 'fixed inset-x-2 top-5 bottom-[78px] rounded-2xl shadow-[0_24px_60px_rgba(0,0,0,0.28)]'
-          : `fixed rounded-xl ${
+          ? 'fixed inset-x-2 top-5 bottom-[78px] rounded-[12px] shadow-[0_14px_38px_rgba(0,0,0,0.22)]'
+          : `fixed rounded-[10px] ${
               isTop
-                ? 'shadow-[0_30px_80px_rgba(0,0,0,0.24),0_2px_8px_rgba(0,0,0,0.08)] ring-1 ring-black/6'
-                : 'shadow-[0_14px_36px_rgba(0,0,0,0.14)] opacity-[0.97]'
+                ? 'shadow-[0_14px_38px_rgba(0,0,0,0.16),0_1px_4px_rgba(0,0,0,0.10)] ring-1 ring-black/6'
+                : 'shadow-[0_8px_22px_rgba(0,0,0,0.10)] opacity-[0.97]'
             }`
       }`}
     >
-      {/* Title bar */}
+      {/* Compact Finder-style title bar */}
       <div
         onPointerDown={handleTitlePointerDown}
         onPointerMove={handleTitlePointerMove}
@@ -531,78 +571,82 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({
         onDoubleClick={() => {
           if (!isMobile) onToggleMaximize(win.id);
         }}
-        className={`shrink-0 h-11 px-4 flex items-center justify-between border-b border-black/8 bg-[#F8F8F7]/92 select-none ${
+        className={`shrink-0 h-10 sm:h-[31px] px-2.5 sm:px-2 flex items-center gap-1.5 border-b border-black/8 bg-[#EFEBEA] select-none ${
           !isMobile && !win.maximized ? (dragging ? 'cursor-grabbing' : 'cursor-grab') : ''
         }`}
       >
-        {/* macOS traffic light buttons: Close (Red), Minimize (Yellow), Maximize (Green) */}
-        <div className="flex items-center gap-2 group/lights">
+        {/* macOS traffic light dots with generous invisible hit areas */}
+        <div className="flex items-center group/lights shrink-0">
           <button
             type="button"
             onClick={handleCloseClick}
             aria-label={`Close ${win.title}`}
-            className="w-3.5 h-3.5 rounded-full bg-[#FF5F57] hover:bg-[#E0443E] active:scale-90 active:brightness-90 border border-black/12 flex items-center justify-center transition-[background-color,transform,filter] duration-100"
+            className="w-[20px] h-[20px] -mx-[2px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-black/30"
           >
-            <X
-              className="w-2 h-2 text-[#4C0002] opacity-0 group-hover/lights:opacity-100 transition-opacity"
-              strokeWidth={2.8}
-            />
+            <span className="w-[11px] h-[11px] sm:w-[9px] sm:h-[9px] rounded-full bg-[#FF5F57] group-hover/lights:bg-[#E0443E] border border-black/15 flex items-center justify-center transition-colors">
+              <X
+                className="w-[6px] h-[6px] text-[#4C0002] opacity-0 group-hover/lights:opacity-100 transition-opacity"
+                strokeWidth={3}
+              />
+            </span>
           </button>
           <button
             type="button"
             onClick={handleMinimizeClick}
             aria-label={`Minimize ${win.title}`}
-            className="w-3.5 h-3.5 rounded-full bg-[#FEBC2E] hover:bg-[#E0A11B] active:scale-90 active:brightness-90 border border-black/12 flex items-center justify-center transition-[background-color,transform,filter] duration-100"
+            className="w-[20px] h-[20px] -mx-[2px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-black/30"
           >
-            <Minus
-              className="w-2.5 h-2.5 text-[#7A4B00] opacity-0 group-hover/lights:opacity-100 transition-opacity"
-              strokeWidth={2.8}
-            />
+            <span className="w-[11px] h-[11px] sm:w-[9px] sm:h-[9px] rounded-full bg-[#FEBC2E] group-hover/lights:bg-[#E0A11B] border border-black/15 flex items-center justify-center transition-colors">
+              <Minus
+                className="w-[6px] h-[6px] text-[#7A4B00] opacity-0 group-hover/lights:opacity-100 transition-opacity"
+                strokeWidth={3}
+              />
+            </span>
           </button>
           {!isMobile && (
             <button
               type="button"
               onClick={() => onToggleMaximize(win.id)}
               aria-label={win.maximized ? `Restore ${win.title}` : `Maximize ${win.title}`}
-              className="w-3.5 h-3.5 rounded-full bg-[#28C840] hover:bg-[#1AAB29] active:scale-90 active:brightness-90 border border-black/12 flex items-center justify-center transition-[background-color,transform,filter] duration-100"
+              className="w-[20px] h-[20px] -mx-[2px] flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-black/30"
             >
-              {win.maximized ? (
-                <Minimize2
-                  className="w-2 h-2 text-[#004D0D] opacity-0 group-hover/lights:opacity-100 transition-opacity"
-                  strokeWidth={2.5}
-                />
-              ) : (
-                <Maximize2
-                  className="w-2 h-2 text-[#004D0D] opacity-0 group-hover/lights:opacity-100 transition-opacity"
-                  strokeWidth={2.5}
-                />
-              )}
+              <span className="w-[9px] h-[9px] rounded-full bg-[#28C840] group-hover/lights:bg-[#1AAB29] border border-black/15 flex items-center justify-center transition-colors">
+                {win.maximized ? (
+                  <Minimize2
+                    className="w-[5.5px] h-[5.5px] text-[#004D0D] opacity-0 group-hover/lights:opacity-100 transition-opacity"
+                    strokeWidth={2.8}
+                  />
+                ) : (
+                  <Maximize2
+                    className="w-[5.5px] h-[5.5px] text-[#004D0D] opacity-0 group-hover/lights:opacity-100 transition-opacity"
+                    strokeWidth={2.8}
+                  />
+                )}
+              </span>
             </button>
           )}
         </div>
 
-        <h2 className="font-sans text-[12px] font-semibold tracking-[0.04em] uppercase text-[#111111] truncate px-3">
+        <h2 className="font-sans text-[13px] font-medium leading-none tracking-normal text-[#1D1D1F] truncate flex-1 text-left pl-1">
           {win.title}
         </h2>
 
-        <div className="flex items-center justify-end w-12">
-          {isMobile && (
-            <button
-              type="button"
-              onClick={handleCloseClick}
-              aria-label={`Dismiss ${win.title}`}
-              className="p-1 text-zinc-600 active:scale-90 transition-transform"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
-        </div>
+        {isMobile && (
+          <button
+            type="button"
+            onClick={handleCloseClick}
+            aria-label={`Dismiss ${win.title}`}
+            className="p-1 text-zinc-600 active:scale-90 transition-transform shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
       </div>
 
-      {/* Scrollable Body */}
+      {/* Scrollable Body (opaque #EFEBEA so Genie snapshots never flash white) */}
       <div
         data-window-scroll-body="true"
-        className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-7 text-[#111111]"
+        className="flex-1 overflow-y-auto overscroll-contain bg-[#EFEBEA] p-4 sm:p-5 text-[#1D1D1F]"
       >
         {children}
       </div>

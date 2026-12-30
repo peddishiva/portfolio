@@ -6,6 +6,7 @@ import {
   DEFAULT_DOCK_ORDER,
   DEFAULT_HOME_ICON_SIZE,
   DEFAULT_WALLPAPER_URL,
+  SAFE_ACCENT_PRESETS,
   getOrderedVisibleDockIds,
   normalizeCustomDockItems,
   normalizeDockConfig,
@@ -20,6 +21,7 @@ import {
 } from './siteSettings';
 import { portfolioData } from '../data/portfolioData';
 import {
+  DOCK_RESERVED_BOTTOM_PX,
   buildAllDesktopItemsWithOverrides,
   buildDeletedBuiltinDesktopItems,
   buildDesktopItems,
@@ -40,9 +42,12 @@ test('safeAssetUrl accepts /assets/ and http(s) URLs and rejects unsafe schemes'
   assert.equal(safeAssetUrl('/assets/../secret.txt', ''), '');
 });
 
-test('sanitizeAccentColor enforces allowlisted presets only', () => {
+test('sanitizeAccentColor enforces allowlisted presets including Classic Blue #0258D0', () => {
   assert.equal(sanitizeAccentColor('#0f766e'), '#0F766E');
   assert.equal(sanitizeAccentColor('#111111'), '#111111');
+  assert.equal(sanitizeAccentColor('#0258d0'), '#0258D0');
+  assert.equal(sanitizeAccentColor('#1d6df3'), '#1D6DF3');
+  assert.equal(SAFE_ACCENT_PRESETS.some((p) => p.hex === '#0258D0'), true);
   assert.equal(sanitizeAccentColor('#ff00ff'), DEFAULT_ACCENT_COLOR);
   assert.equal(sanitizeAccentColor('red; background:url(x)'), DEFAULT_ACCENT_COLOR);
 });
@@ -141,7 +146,7 @@ test('resizeWindowState and clampAllWindowsToViewport keep windows inside viewpo
 
   const shrunk = clampAllWindowsToViewport(wins, { width: 768, height: 640 });
   assert.ok(shrunk[0].width <= 768 - 32);
-  assert.ok(shrunk[0].height <= 640 - 116);
+  assert.ok(shrunk[0].height <= 640 - DOCK_RESERVED_BOTTOM_PX - 16);
 });
 
 test('safeExternalHttpUrl allows only http(s) URLs and rejects relative or dangerous schemes', () => {
@@ -316,7 +321,9 @@ test('findFreeDesktopSlot avoids colliding with existing icons', () => {
   }
 });
 
-test('normalizeIconSizes returns defaults and clamps out-of-range values', () => {
+test('normalizeIconSizes returns defaults (Home 60, Dock 40) and clamps out-of-range values', () => {
+  assert.equal(DEFAULT_HOME_ICON_SIZE, 60);
+  assert.equal(DEFAULT_DOCK_ICON_SIZE, 40);
   assert.deepEqual(normalizeIconSizes(undefined), {
     homeIconSize: DEFAULT_HOME_ICON_SIZE,
     dockIconSize: DEFAULT_DOCK_ICON_SIZE,

@@ -13,6 +13,7 @@ import { DesktopIconArtwork } from './DesktopIconArtwork';
 interface DesktopIconProps {
   item: DesktopItem;
   position: DesktopPosition;
+  stackZIndex?: number;
   active: boolean;
   selected?: boolean;
   accentColor?: string;
@@ -21,25 +22,23 @@ interface DesktopIconProps {
   href?: string;
   entranceDelayMs?: number;
   onSelect?: (id: string) => void;
+  onBringToFront?: (id: string) => void;
   onOpen: (item: DesktopItem, originRect?: LaunchOriginRect) => void;
   onMove: (id: string, nextPos: DesktopPosition) => void;
 }
 
-const SHAPE_IMAGE_DIMENSIONS: Record<DesktopItem['shape'], string> = {
-  square: 'w-[76px] h-[76px]',
-  wide: 'w-[96px] h-[64px]',
-  portrait: 'w-[68px] h-[88px]',
+const SHAPE_IMAGE_PX: Record<DesktopItem['shape'], { w: number; h: number }> = {
+  square: { w: 60, h: 60 },
+  wide: { w: 106, h: 58 },
+  portrait: { w: 60, h: 78 },
 };
 
-const SHAPE_IMAGE_PX: Record<DesktopItem['shape'], { w: number; h: number }> = {
-  square: { w: 76, h: 76 },
-  wide: { w: 96, h: 64 },
-  portrait: { w: 68, h: 88 },
-};
+const HOVER_SCALE_SQUARE = 70 / 60; // Grows 60px square to exact 70px on hover
 
 export const DesktopIcon: React.FC<DesktopIconProps> = ({
   item,
   position,
+  stackZIndex = 12,
   active,
   selected = false,
   accentColor = DEFAULT_ACCENT_COLOR,
@@ -48,9 +47,13 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   href,
   entranceDelayMs = 0,
   onSelect,
+  onBringToFront,
   onOpen,
   onMove,
 }) => {
+  const rootRef = useRef<HTMLElement | null>(null);
+  const dragRafRef = useRef<number | null>(null);
+  const dragDeltaRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const dragState = useRef<{
     pointerId: number;
     startX: number;
@@ -69,7 +72,9 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     if (mode === 'mobile' || e.button !== 0) return;
     didDragRef.current = false;
     onSelect?.(item.id);
+    onBringToFront?.(item.id);
     e.currentTarget.setPointerCapture(e.pointerId);
+    dragDeltaRef.current = { dx: 0, dy: 0 };
     dragState.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -88,14 +93,24 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
       state.dragging = true;
       didDragRef.current = true;
       setIsDragging(true);
+      if (rootRef.current) {
+        rootRef.current.style.willChange = 'transform';
+      }
     }
     if (state.dragging) {
-      const vw = window.innerWidth || 1440;
-      const vh = window.innerHeight || 900;
-      onMove(item.id, {
-        x: state.originX + ((e.clientX - state.startX) / vw) * 100,
-        y: state.originY + ((e.clientY - state.startY) / vh) * 100,
-      });
+      dragDeltaRef.current = {
+        dx: e.clientX - state.startX,
+        dy: e.clientY - state.startY,
+      };
+      if (dragRafRef.current === null) {
+        dragRafRef.current = requestAnimationFrame(() => {
+          dragRafRef.current = null;
+          const el = rootRef.current;
+          if (!el) return;
+          const { dx, dy } = dragDeltaRef.current;
+          el.style.transform = `translate3d(calc(-50% + ${dx}px), calc(-50% + ${dy}px), 0) scale(1.06)`;
+        });
+      }
     }
   };
 
@@ -107,11 +122,30 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     } catch {
       // ignore if capture already released
     }
+    if (dragRafRef.current !== null) {
+      cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = null;
+    }
     const wasDragging = state.dragging;
+    const finalDx = e.clientX - state.startX;
+    const finalDy = e.clientY - state.startY;
     dragState.current = null;
+    dragDeltaRef.current = { dx: 0, dy: 0 };
+
+    if (rootRef.current) {
+      rootRef.current.style.transform = 'translate(-50%, -50%)';
+      rootRef.current.style.willChange = '';
+    }
     setIsDragging(false);
 
     if (wasDragging) {
+      const vw = window.innerWidth || 1440;
+      const vh = window.innerHeight || 900;
+      onMove(item.id, {
+        x: state.originX + (finalDx / vw) * 100,
+        y: state.originY + (finalDy / vh) * 100,
+      });
+      onBringToFront?.(item.id);
       window.setTimeout(() => {
         didDragRef.current = false;
       }, 60);
@@ -131,6 +165,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
       return;
     }
     onSelect?.(item.id);
+    onBringToFront?.(item.id);
     if (!href) {
       onOpen(item, getOriginRect(e.currentTarget));
     }
@@ -147,24 +182,22 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       onSelect?.(item.id);
+      onBringToFront?.(item.id);
       onOpen(item, getOriginRect(e.currentTarget));
     }
   };
 
-  const useLightInk = mode === 'desktop' && item.labelTone === 'light';
   const showHighlight = selected || active || isFocused || (mode === 'desktop' && isHovered);
-  const showSolidPill = selected || active || isFocused || (mode === 'desktop' && isHovered);
   const useCustomImage = Boolean(item.imageUrl && !imageFailed);
+  const isMagHovered = mode === 'desktop' && isHovered && !isDragging;
 
   const sharedStyle: React.CSSProperties =
     mode === 'desktop'
       ? {
           left: `${position.x}%`,
           top: `${position.y}%`,
-          transform: isDragging
-            ? 'translate(-50%, -50%) scale(1.07)'
-            : 'translate(-50%, -50%)',
-          zIndex: isDragging ? 35 : isHovered ? 32 : selected ? 25 : active ? 22 : 12,
+          transform: 'translate(-50%, -50%)',
+          zIndex: isDragging ? 38 : isHovered || isFocused ? 35 : stackZIndex,
           animationDelay: entranceDelayMs ? `${entranceDelayMs}ms` : undefined,
         }
       : {
@@ -173,76 +206,73 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
 
   const sharedClassName = `group outline-none rounded-[6px] ${
     mode === 'desktop'
-      ? 'absolute cursor-pointer mac-icon-arrive touch-none'
+      ? `absolute mac-icon-arrive touch-none ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`
       : 'relative p-1 mac-icon-arrive-mobile active:scale-[0.93] touch-manipulation'
   }`;
 
   const ariaLabel = `Open ${item.label}${item.subtitle ? ` — ${item.subtitle}` : ''}`;
 
-  // Authentic macOS Finder / bychudy.com selection frame (negative margin guarantees zero layout shift)
-  const haloStyle: React.CSSProperties | undefined = showHighlight
-    ? {
-        backgroundColor: useLightInk ? 'rgba(255, 255, 255, 0.22)' : 'rgba(0, 0, 0, 0.14)',
-        boxShadow: useLightInk
-          ? 'inset 0 0 0 1px rgba(255,255,255,0.34)'
-          : 'inset 0 0 0 1px rgba(0,0,0,0.09)',
-      }
-    : isDragging
-    ? {
-        backgroundColor: useLightInk ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.09)',
-        boxShadow: '0 14px 28px rgba(0,0,0,0.22)',
-      }
-    : undefined;
-
-  const isMagHovered = mode === 'desktop' && isHovered && !isDragging;
+  const effectiveSize = mode === 'mobile' ? Math.min(iconSize, 67) : iconSize;
+  const iconScale = Number((effectiveSize / DEFAULT_HOME_ICON_SIZE).toFixed(4));
+  const scaledW = Math.round(SHAPE_IMAGE_PX[item.shape].w * iconScale);
+  const scaledH = Math.round(SHAPE_IMAGE_PX[item.shape].h * iconScale);
+  const expandX = Math.round((scaledW * (HOVER_SCALE_SQUARE - 1)) / 2);
+  const expandY = Math.round((scaledH * (HOVER_SCALE_SQUARE - 1)) / 2);
+  const haloInsetX = isMagHovered ? -(10 + expandX) : -10;
+  const haloInsetY = isMagHovered ? -(10 + expandY) : -10;
 
   const labelStyle: React.CSSProperties = {
-    transform: showHighlight ? 'translate3d(0, 5px, 0)' : 'translate3d(0, 0, 0)',
-    ...(showSolidPill
+    transform: isMagHovered
+      ? `translate3d(0, ${expandY + 6}px, 0)`
+      : showHighlight
+      ? 'translate3d(0, 6px, 0)'
+      : 'translate3d(0, 0, 0)',
+    ...(showHighlight
       ? {
           backgroundColor: accentColor,
           color: '#FFFFFF',
           textShadow: 'none',
         }
-      : useLightInk
-      ? {
-          color: '#FFFFFF',
-          textShadow: '0 1px 4px rgba(0,0,0,0.92), 0 0 8px rgba(0,0,0,0.58)',
-        }
       : {
-          color: '#18181B',
-          textShadow: '0 1px 4px rgba(255,255,255,0.96), 0 0 8px rgba(255,255,255,0.9)',
+          color: '#FFFEFC',
+          textShadow: '1px 1px 2px rgba(0, 0, 0, 0.85), 0 0 4px rgba(0, 0, 0, 0.45)',
         }),
   };
-
-  const effectiveSize = mode === 'mobile' ? Math.min(iconSize, 67) : iconSize;
-  const iconScale = Number((effectiveSize / DEFAULT_HOME_ICON_SIZE).toFixed(4));
-  const customImageStyle =
-    iconScale === 1
-      ? undefined
-      : {
-          width: `${Math.round(SHAPE_IMAGE_PX[item.shape].w * iconScale)}px`,
-          height: `${Math.round(SHAPE_IMAGE_PX[item.shape].h * iconScale)}px`,
-        };
 
   const innerContent = (
     <div
       data-icon-mag="true"
-      className="flex flex-col items-center gap-[8px]"
+      className="flex flex-col items-center gap-[10px]"
     >
       <div
-        data-icon-halo="true"
-        style={haloStyle}
-        className={`relative p-[10px] -m-[10px] rounded-[4px] transition-[background-color,box-shadow,transform] duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          selected ? 'mac-icon-selected-pop' : ''
-        }`}
+        className={`relative ${selected ? 'mac-icon-selected-pop' : ''}`}
+        style={{ width: `${scaledW}px`, height: `${scaledH}px` }}
       >
+        {/* 10px translucent black hover/selection frame at 25% opacity (zero layout shift) */}
+        <span
+          aria-hidden="true"
+          data-icon-halo="true"
+          style={{
+            top: `${haloInsetY}px`,
+            right: `${haloInsetX}px`,
+            bottom: `${haloInsetY}px`,
+            left: `${haloInsetX}px`,
+            backgroundColor: showHighlight
+              ? 'rgba(0, 0, 0, 0.25)'
+              : isDragging
+              ? 'rgba(0, 0, 0, 0.14)'
+              : 'transparent',
+            boxShadow: isDragging ? '0 14px 28px rgba(0,0,0,0.22)' : 'none',
+          }}
+          className="pointer-events-none absolute rounded-[4px] transition-[top,right,bottom,left,background-color,box-shadow] duration-[190ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+        />
+
         <div
           data-icon-artwork="true"
           style={{
-            transform: isMagHovered ? 'scale(1.15)' : 'scale(1)',
+            transform: isMagHovered ? `scale(${HOVER_SCALE_SQUARE.toFixed(4)})` : 'scale(1)',
           }}
-          className="rounded-[2px] overflow-hidden origin-center will-change-transform transition-transform duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-active:scale-[0.96]"
+          className="relative z-10 w-full h-full rounded-[2px] overflow-hidden origin-center will-change-transform transition-transform duration-[200ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-active:scale-[0.96]"
         >
           {useCustomImage ? (
             <img
@@ -250,8 +280,8 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
               alt=""
               draggable={false}
               onError={() => setImageFailed(true)}
-              style={customImageStyle}
-              className={`${iconScale === 1 ? SHAPE_IMAGE_DIMENSIONS[item.shape] : ''} object-cover rounded-[2px] border border-black/10 bg-white`}
+              style={{ width: `${scaledW}px`, height: `${scaledH}px` }}
+              className="object-cover rounded-[2px] border border-black/10 bg-white block"
             />
           ) : (
             <DesktopIconArtwork variant={item.artwork} shape={item.shape} scale={iconScale} />
@@ -262,12 +292,16 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
       <span
         data-icon-label="true"
         style={labelStyle}
-        className="relative z-10 max-w-[122px] px-[6px] py-[2px] rounded-[3px] text-center font-sans text-[10px] leading-[1.2] font-semibold tracking-[0.02em] uppercase transition-[transform,background-color,color] duration-[190ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+        className="relative z-10 max-w-[144px] px-[5px] py-[1.5px] rounded-[3px] text-center font-sans text-[10.5px] sm:text-[13px] leading-[1.2] font-bold tracking-normal uppercase transition-[transform,background-color,color] duration-[190ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
       >
         {item.label}
       </span>
     </div>
   );
+
+  const assignRef = (node: HTMLElement | null) => {
+    rootRef.current = node;
+  };
 
   const interactionProps = {
     onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
@@ -295,6 +329,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   if (href) {
     return (
       <a
+        ref={assignRef}
         href={href}
         target="_blank"
         rel="noopener noreferrer"
@@ -309,6 +344,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
 
   return (
     <button
+      ref={assignRef}
       type="button"
       aria-label={ariaLabel}
       aria-pressed={selected || active}

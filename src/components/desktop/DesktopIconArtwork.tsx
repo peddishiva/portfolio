@@ -23,7 +23,7 @@ const DesktopIconArtworkInner: React.FC<{
   shape: 'square' | 'wide' | 'portrait';
   fixedBaseSize?: boolean;
 }> = ({ variant, shape, fixedBaseSize = false }) => {
-  // Exact bychudy.com Finder thumbnail proportions: 60x60 square, 60x78 portrait, ~108x58 wide
+  // Exact bychudy.com Finder thumbnail proportions: 60x60 square, 60x78 portrait, 106x58 wide
   const sizeClass = fixedBaseSize
     ? shape === 'wide'
       ? 'w-[106px] h-[58px]'
@@ -31,10 +31,10 @@ const DesktopIconArtworkInner: React.FC<{
       ? 'w-[60px] h-[78px]'
       : 'w-[60px] h-[60px]'
     : shape === 'wide'
-    ? 'w-[94px] h-[54px] sm:w-[106px] sm:h-[58px]'
+    ? 'w-[106px] h-[58px]'
     : shape === 'portrait'
-    ? 'w-[58px] h-[74px] sm:w-[60px] sm:h-[78px]'
-    : 'w-[58px] h-[58px] sm:w-[60px] sm:h-[60px]';
+    ? 'w-[60px] h-[78px]'
+    : 'w-[60px] h-[60px]';
 
   const baseFrame = `${sizeClass} relative overflow-hidden rounded-[2px] select-none pointer-events-none`;
 

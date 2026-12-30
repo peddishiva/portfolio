@@ -3,12 +3,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PortfolioData, ProjectItem } from '@/types';
 import {
+  bringIconToFront,
   buildDefaultPositions,
   buildDesktopItems,
   clampAllWindowsToViewport,
   clampIconPosition,
   closeWindowState,
   focusWindowState,
+  getIconStackZIndex,
   minimizeWindowState,
   moveWindowState,
   openWindowState,
@@ -40,6 +42,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
   const defaultPositions = useMemo(() => buildDefaultPositions(items), [items]);
 
   const [positions, setPositions] = useState<Record<string, DesktopPosition>>(defaultPositions);
+  const [iconStackOrder, setIconStackOrder] = useState<string[]>(() => items.map((i) => i.id));
   const [selectedIconId, setSelectedIconId] = useState<string | null>(null);
   const [windows, setWindows] = useState<DesktopWindowState[]>([]);
   const [viewport, setViewport] = useState({ width: 1440, height: 900 });
@@ -64,7 +67,15 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
 
   useEffect(() => {
     setPositions(defaultPositions);
-  }, [defaultPositions]);
+    setIconStackOrder((prev) => {
+      const validIds = new Set(items.map((i) => i.id));
+      const kept = prev.filter((id) => validIds.has(id));
+      for (const item of items) {
+        if (!kept.includes(item.id)) kept.push(item.id);
+      }
+      return kept;
+    });
+  }, [defaultPositions, items]);
 
   useEffect(() => {
     setWallpaperFailed(false);
@@ -170,14 +181,21 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
     [handleOpenWindow]
   );
 
+  const handleBringIconToFront = useCallback((id: string) => {
+    setIconStackOrder((prev) => bringIconToFront(prev, id));
+  }, []);
+
   const handleMoveIcon = useCallback((id: string, nextPos: DesktopPosition) => {
     const clamped = clampIconPosition(nextPos);
     setPositions((prev) => ({ ...prev, [id]: clamped }));
+    setIconStackOrder((prev) => bringIconToFront(prev, id));
   }, []);
 
   const handleResetIcons = useCallback(() => {
     setPositions(defaultPositions);
-  }, [defaultPositions]);
+    setIconStackOrder(items.map((i) => i.id));
+    setSelectedIconId(null);
+  }, [defaultPositions, items]);
 
   // Smooth inertial portrait parallax on the compositor thread (zero React re-renders per pixel)
   const stepParallax = useCallback(() => {
@@ -191,7 +209,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
     curr.x += (target.x - curr.x) * 0.1;
     curr.y += (target.y - curr.y) * 0.1;
 
-    el.style.transform = `translate3d(${curr.x.toFixed(2)}px, ${curr.y.toFixed(2)}px, 0) scale(1.22) translateY(2%)`;
+    el.style.transform = `translate3d(${curr.x.toFixed(2)}px, ${curr.y.toFixed(2)}px, 0) scale(1.05)`;
 
     if (Math.abs(target.x - curr.x) > 0.04 || Math.abs(target.y - curr.y) > 0.04) {
       parallaxRafRef.current = requestAnimationFrame(stepParallax);
@@ -258,8 +276,8 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
           style={{
             transform:
               !isMobile && !reducedMotion
-                ? 'translate3d(0px, 0px, 0) scale(1.22) translateY(2%)'
-                : 'scale(1.14)',
+                ? 'translate3d(0px, 0px, 0) scale(1.05)'
+                : 'scale(1.02)',
           }}
         >
           <img
@@ -268,7 +286,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
             onError={() => {
               if (!wallpaperFailed) setWallpaperFailed(true);
             }}
-            className="w-full h-full object-cover object-center blur-[4.2px] saturate-[0.95]"
+            className="w-full h-full object-cover object-center saturate-[0.96]"
           />
         </div>
         <div className="md:hidden absolute inset-0 bg-white/58 pointer-events-none" />
@@ -291,6 +309,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
               key={item.id}
               item={item}
               position={positions[item.id] ?? item.defaultPosition}
+              stackZIndex={getIconStackZIndex(iconStackOrder, item.id)}
               active={
                 !item.externalUrl &&
                 windows.some(
@@ -304,6 +323,7 @@ export const DesktopPortfolio: React.FC<DesktopPortfolioProps> = ({ data }) => {
               href={item.externalUrl ? item.externalUrl : item.kind === 'contact' ? outlookUrl : undefined}
               entranceDelayMs={idx * 22}
               onSelect={setSelectedIconId}
+              onBringToFront={handleBringIconToFront}
               onOpen={handleOpenIcon}
               onMove={handleMoveIcon}
             />

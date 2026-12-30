@@ -12,7 +12,7 @@ export const DEFAULT_HOME_ICON_SIZE = 60;
 export const HOME_ICON_SIZE_MIN = 40;
 export const HOME_ICON_SIZE_MAX = 96;
 
-export const DEFAULT_DOCK_ICON_SIZE = 42;
+export const DEFAULT_DOCK_ICON_SIZE = 40;
 export const DOCK_ICON_SIZE_MIN = 32;
 export const DOCK_ICON_SIZE_MAX = 64;
 
@@ -40,6 +40,7 @@ export const DEFAULT_WALLPAPER_URL = '/assets/aistudio/left_view_a3c56bf9.png';
 
 export const SAFE_ACCENT_PRESETS = [
   { label: 'Finder Blue', hex: '#1D6DF3' },
+  { label: 'Classic Blue', hex: '#0258D0' },
   { label: 'Graphite', hex: '#111111' },
   { label: 'Ocean Teal', hex: '#0F766E' },
   { label: 'Studio Violet', hex: '#7C3AED' },
