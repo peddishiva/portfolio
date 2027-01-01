@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { DockConfig } from '@/types';
 import {
   DEFAULT_DOCK_ICON_SIZE,
@@ -54,6 +54,7 @@ interface DockButtonProps {
   dataDockKind?: DesktopWindowKind;
   dataDockWindow?: string;
   dataMinimizeTarget?: boolean;
+  onHoverTip?: (tip: { label: string; rect: DOMRect } | null) => void;
   children: React.ReactNode;
 }
 
@@ -70,10 +71,12 @@ const DockItem: React.FC<DockButtonProps> = ({
   dataDockKind,
   dataDockWindow,
   dataMinimizeTarget,
+  onHoverTip,
   children,
 }) => {
   const magRef = useRef<HTMLDivElement | null>(null);
   const bounceRef = useRef<HTMLButtonElement | null>(null);
+  const lastPointerTypeRef = useRef<string>('mouse');
 
   const sharedClass = `relative flex items-center justify-center shrink-0 rounded-[10px] origin-bottom overflow-visible transition-[box-shadow,filter] duration-150 ease-out active:scale-95 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#111111] shadow-[0_3px_10px_rgba(0,0,0,0.22),inset_0_1px_0_rgba(255,255,255,0.34)] will-change-transform ${
     isMobile
@@ -116,6 +119,46 @@ const DockItem: React.FC<DockButtonProps> = ({
     </span>
   );
 
+  const handleHoverEnterPointer = (e: React.PointerEvent<HTMLElement>) => {
+    lastPointerTypeRef.current = e.pointerType;
+    if (!isMobile || !onHoverTip || e.pointerType === 'touch') return;
+    onHoverTip({ label, rect: e.currentTarget.getBoundingClientRect() });
+  };
+
+  const handleHoverLeavePointer = (e: React.PointerEvent<HTMLElement>) => {
+    if (!isMobile || !onHoverTip || e.pointerType === 'touch') return;
+    onHoverTip(null);
+  };
+
+  const handleHoverEnterMouse = (e: React.MouseEvent<HTMLElement>) => {
+    if (!isMobile || !onHoverTip || lastPointerTypeRef.current === 'touch') return;
+    onHoverTip({ label, rect: e.currentTarget.getBoundingClientRect() });
+  };
+
+  const handleHoverLeaveMouse = () => {
+    if (!isMobile || !onHoverTip) return;
+    onHoverTip(null);
+  };
+
+  const handleFocus = (e: React.FocusEvent<HTMLElement>) => {
+    if (!isMobile || !onHoverTip) return;
+    if (e.currentTarget.matches(':focus-visible')) {
+      onHoverTip({ label, rect: e.currentTarget.getBoundingClientRect() });
+    }
+  };
+
+  const handleBlur = () => {
+    if (!isMobile || !onHoverTip) return;
+    onHoverTip(null);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+    lastPointerTypeRef.current = e.pointerType;
+    if (isMobile && onHoverTip && e.pointerType === 'touch') {
+      onHoverTip(null);
+    }
+  };
+
   if (href && external) {
     return (
       <div className={wrapperClass} data-dock-slot="true">
@@ -126,6 +169,14 @@ const DockItem: React.FC<DockButtonProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             aria-label={label}
+            onPointerDown={handlePointerDown}
+            onPointerEnter={handleHoverEnterPointer}
+            onPointerLeave={handleHoverLeavePointer}
+            onMouseEnter={handleHoverEnterMouse}
+            onMouseLeave={handleHoverLeaveMouse}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            onClick={() => onHoverTip?.(null)}
             className={sharedClass}
           >
             {innerArtwork}
@@ -149,11 +200,19 @@ const DockItem: React.FC<DockButtonProps> = ({
         <button
           ref={bounceRef}
           type="button"
+          onPointerDown={handlePointerDown}
+          onPointerEnter={handleHoverEnterPointer}
+          onPointerLeave={handleHoverLeavePointer}
+          onMouseEnter={handleHoverEnterMouse}
+          onMouseLeave={handleHoverLeaveMouse}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
           onAnimationEnd={(e) => {
             e.currentTarget.classList.remove('mac-dock-bounce');
           }}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
+            onHoverTip?.(null);
             if (e.detail > 0) e.currentTarget.blur();
             triggerBounce();
             onClick?.({ left: r.left, top: r.top, width: r.width, height: r.height });
@@ -196,12 +255,55 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
   onResetIcons,
 }) => {
   const navRef = useRef<HTMLElement | null>(null);
+  const mobileTipRef = useRef<HTMLSpanElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const pointerXRef = useRef<number | null>(null);
+  const [mobileHoverTip, setMobileHoverTip] = useState<{
+    label: string;
+    centerX: number;
+    navLeft: number;
+  } | null>(null);
   const clampedIconSize = Math.max(
     DOCK_ICON_SIZE_MIN,
     Math.min(DOCK_ICON_SIZE_MAX, Math.round(iconSize))
   );
+
+  const handleMobileHoverTip = useCallback(
+    (tip: { label: string; rect: DOMRect } | null) => {
+      if (!tip || !isMobile) {
+        setMobileHoverTip(null);
+        return;
+      }
+      const nav = navRef.current;
+      if (!nav) {
+        setMobileHoverTip(null);
+        return;
+      }
+      const navRect = nav.getBoundingClientRect();
+      setMobileHoverTip({
+        label: tip.label,
+        centerX: tip.rect.left + tip.rect.width / 2,
+        navLeft: navRect.left,
+      });
+    },
+    [isMobile]
+  );
+
+  const clearMobileHoverTip = useCallback(() => {
+    setMobileHoverTip(null);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!isMobile || !mobileHoverTip) return;
+    const tipEl = mobileTipRef.current;
+    if (!tipEl) return;
+    const margin = 8;
+    const halfW = tipEl.offsetWidth / 2;
+    const minCenter = margin + halfW;
+    const maxCenter = Math.max(minCenter, window.innerWidth - margin - halfW);
+    const clampedCenter = Math.max(minCenter, Math.min(maxCenter, mobileHoverTip.centerX));
+    tipEl.style.left = `${(clampedCenter - mobileHoverTip.navLeft).toFixed(1)}px`;
+  }, [isMobile, mobileHoverTip]);
 
   const applyMagnification = useCallback(() => {
     rafRef.current = null;
@@ -329,6 +431,20 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (!isMobile) {
+      setMobileHoverTip(null);
+      return;
+    }
+    const handleClear = () => setMobileHoverTip(null);
+    window.addEventListener('resize', handleClear);
+    window.addEventListener('orientationchange', handleClear);
+    return () => {
+      window.removeEventListener('resize', handleClear);
+      window.removeEventListener('orientationchange', handleClear);
+    };
+  }, [isMobile, minimizedWindows.length]);
+
   const scheduleMagnification = (clientX: number) => {
     if (isMobile) return;
     pointerXRef.current = clientX;
@@ -348,7 +464,10 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
   };
 
   const handleDockPointerLeave = () => {
-    if (isMobile) return;
+    if (isMobile) {
+      setMobileHoverTip(null);
+      return;
+    }
     pointerXRef.current = null;
     if (rafRef.current === null) {
       rafRef.current = requestAnimationFrame(applyMagnification);
@@ -376,6 +495,8 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       />
     );
 
+    const hoverProp = isMobile ? handleMobileHoverTip : undefined;
+
     switch (id) {
       case 'stack-py':
         return (
@@ -386,6 +507,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('toolkit')}
             dataDockKind="toolkit"
+            onHoverTip={hoverProp}
             onClick={(rect) => onOpenWindow('toolkit', 'TECH STACK', 'cat-1', rect)}
             className={surfaceClass}
           >
@@ -400,6 +522,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('toolkit')}
+            onHoverTip={hoverProp}
             onClick={(rect) => onOpenWindow('toolkit', 'TECH STACK', 'cat-2', rect)}
             className={surfaceClass}
           >
@@ -414,6 +537,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('toolkit')}
+            onHoverTip={hoverProp}
             onClick={(rect) => onOpenWindow('toolkit', 'TECH STACK', 'cat-3', rect)}
             className={surfaceClass}
           >
@@ -428,6 +552,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             label={meta.label}
             hideOnMobile={meta.hideOnMobile}
             bounceOnClick={!openKinds.has('toolkit')}
+            onHoverTip={hoverProp}
             onClick={(rect) => onOpenWindow('toolkit', 'TECH STACK', 'cat-4', rect)}
             className={surfaceClass}
           >
@@ -444,6 +569,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             bounceOnClick={!openKinds.has('projects-index')}
             dataDockKind="projects-index"
             active={openKinds.has('projects-index') || openKinds.has('project')}
+            onHoverTip={hoverProp}
             onClick={(rect) => onOpenWindow('projects-index', 'PROJECTS', undefined, rect)}
             className={surfaceClass}
           >
@@ -460,6 +586,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             bounceOnClick={!openKinds.has('about')}
             dataDockKind="about"
             active={openKinds.has('about')}
+            onHoverTip={hoverProp}
             onClick={(rect) => onOpenWindow('about', 'ABOUT ME', undefined, rect)}
             className={surfaceClass}
           >
@@ -476,6 +603,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             bounceOnClick={!openKinds.has('experience')}
             dataDockKind="experience"
             active={openKinds.has('experience')}
+            onHoverTip={hoverProp}
             onClick={(rect) => onOpenWindow('experience', 'EXPERIENCE', undefined, rect)}
             className={surfaceClass}
           >
@@ -492,6 +620,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             bounceOnClick={!openKinds.has('credentials')}
             dataDockKind="credentials"
             active={openKinds.has('credentials')}
+            onHoverTip={hoverProp}
             onClick={(rect) => onOpenWindow('credentials', 'CREDENTIALS & RECOGNITION', undefined, rect)}
             className={surfaceClass}
           >
@@ -508,6 +637,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             href={meta.href}
             external
             hideOnMobile={meta.hideOnMobile}
+            onHoverTip={hoverProp}
             className={surfaceClass}
           >
             {artwork}
@@ -523,6 +653,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             bounceOnClick={!openKinds.has('contact')}
             dataDockKind="contact"
             active={openKinds.has('contact')}
+            onHoverTip={hoverProp}
             onClick={(rect) => onOpenWindow('contact', 'GET IN TOUCH', undefined, rect)}
             className={surfaceClass}
           >
@@ -540,6 +671,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
                 href={meta.href}
                 external
                 hideOnMobile={meta.hideOnMobile}
+                onHoverTip={hoverProp}
                 className={surfaceClass}
               >
                 {artwork}
@@ -576,6 +708,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
               bounceOnClick={!openKinds.has(kind)}
               dataDockKind={kind}
               active={openKinds.has(kind)}
+              onHoverTip={hoverProp}
               onClick={(rect) => onOpenWindow(kind, windowTitle, meta.refId, rect)}
               className={surfaceClass}
             >
@@ -633,7 +766,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
       }}
       className={`mac-dock-arrive fixed left-1/2 -translate-x-1/2 z-[80] flex items-center ${
         isMobile
-          ? 'overflow-hidden rounded-[15px] py-[5px] px-[8px]'
+          ? 'overflow-visible rounded-[15px] py-[5px] px-[8px]'
           : 'overflow-visible h-[66px] px-3.5 lg:px-[20px] max-w-[calc(100vw-20px)] gap-[9px] lg:gap-[15px]'
       }`}
     >
@@ -649,9 +782,26 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
         className="pointer-events-none absolute inset-0"
       />
 
+      {/* Mobile floating hover tooltip rendered outside scrollable track so it never clips */}
+      {isMobile && mobileHoverTip && (
+        <span
+          ref={mobileTipRef}
+          role="tooltip"
+          data-dock-mobile-tooltip="true"
+          style={{
+            bottom: 'calc(100% + 10px)',
+            left: `${(mobileHoverTip.centerX - mobileHoverTip.navLeft).toFixed(1)}px`,
+          }}
+          className="pointer-events-none absolute -translate-x-1/2 z-50 max-w-[calc(100vw-16px)] truncate px-2.5 py-[3px] rounded-[6px] bg-[#1D1D1F]/90 backdrop-blur-md text-white font-sans text-[11px] font-medium whitespace-nowrap shadow-[0_4px_12px_rgba(0,0,0,0.24)]"
+        >
+          {mobileHoverTip.label}
+        </span>
+      )}
+
       {/* Inner Dock row: scrollable & contained on mobile, overflow-visible for magnification on desktop */}
       <div
         data-dock-track="true"
+        onScroll={isMobile ? clearMobileHoverTip : undefined}
         className={`relative z-10 flex items-center min-w-0 ${
           isMobile
             ? 'gap-[6px] max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar pt-[3px] pb-[7px] px-[2px] rounded-[12px]'
@@ -686,6 +836,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
             <DockDivider isMobile={isMobile} />
             <div
               data-dock-minimized-tray="true"
+              onScroll={isMobile ? clearMobileHoverTip : undefined}
               className={`flex items-center shrink-0 ${
                 isMobile
                   ? 'gap-[6px] max-w-[136px] overflow-x-auto overflow-y-hidden overscroll-x-contain no-scrollbar py-[1px]'
@@ -698,6 +849,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
                   isMobile={isMobile}
                   label={`Restore ${win.title}`}
                   dataDockWindow={win.id}
+                  onHoverTip={isMobile ? handleMobileHoverTip : undefined}
                   onClick={() => onRestoreWindow(win.id)}
                   className="bg-gradient-to-b from-[#FFFFFF] to-[#EAEAEF] border border-black/15 p-0 overflow-hidden"
                 >
@@ -729,6 +881,7 @@ export const DesktopDock: React.FC<DesktopDockProps> = ({
               label={tidyMeta.label}
               hideOnMobile={tidyMeta.hideOnMobile}
               dataMinimizeTarget
+              onHoverTip={isMobile ? handleMobileHoverTip : undefined}
               onClick={onResetIcons}
               className={getDockItemSurfaceClass('util-tidy', Boolean(tidyMeta.imageUrl))}
             >
